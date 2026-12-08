@@ -1,0 +1,23 @@
+# Datasets crudos y archivos pesados (>100 MB rechaza GitHub)
+data/
+*.jsonl.gz
+*.gz
+*.parquet
+
+# Entornos virtuales y caché de Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Archivos temporales de Microsoft Word, logs y sistema
+~$*.docx
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
