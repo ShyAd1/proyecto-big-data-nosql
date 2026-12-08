@@ -31,19 +31,23 @@
 ## 🚀 Inicio Rápido
 
 ### Prerrequisitos
+
 - **Docker Desktop** (Windows/Mac/Linux) con 4GB+ RAM asignados
 - **Git Bash** (Windows) o terminal Unix
 - Puertos libres: `9000, 9001, 27017, 27018, 27019, 8080, 8081`
 
 ### 1. Levantar Infraestructura
+
 ```bash
 cd proyecto_big_data
 docker compose up -d
 ./init-cluster.sh
 ```
+
 > `init-cluster.sh` inicializa MongoDB Replica Set `rs0` (3 nodos) y crea buckets MinIO: `bronze`, `silver`, `gold`.
 
 ### 2. Ejecutar Pipeline Completo
+
 ```bash
 # Ingesta: descarga UCSD → cache local SHA-256 → MinIO Bronze (3 objetos)
 docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
@@ -61,12 +65,13 @@ docker exec spark-master python /app/src/analytics/business_insights.py
 ```
 
 ### 3. Verificar Resultados
-| Servicio | URL | Credenciales |
-|----------|-----|--------------|
-| **MinIO Console** | http://localhost:9001 | `minioadmin` / `minioadmin123` |
-| **Spark Master UI** | http://localhost:8080 | - |
-| **Spark Worker UI** | http://localhost:8081 | - |
-| **MongoDB Primary** | `mongodb://localhost:27017` | Replica Set `rs0` |
+
+| Servicio            | URL                         | Credenciales                   |
+| ------------------- | --------------------------- | ------------------------------ |
+| **MinIO Console**   | http://localhost:9001       | `minioadmin` / `minioadmin123` |
+| **Spark Master UI** | http://localhost:8080       | -                              |
+| **Spark Worker UI** | http://localhost:8081       | -                              |
+| **MongoDB Primary** | `mongodb://localhost:27017` | Replica Set `rs0`              |
 
 ```bash
 # Verificar datos en MinIO
@@ -116,6 +121,7 @@ proyecto_big_data/
 ## 🔧 Detalles Técnicos Clave
 
 ### Ingesta Robusta (`src/ingest/ingest.py`)
+
 - **Fuente oficial**: `https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/Appliances.jsonl.gz` + `meta_categories/meta_Appliances.jsonl.gz`
 - **Caché local**: `data/downloads/cache_manifest.json` con SHA-256; reutiliza descargas previas
 - **Lectura streaming**: `gzip.open` directo sin descomprimir intermedio
@@ -123,6 +129,7 @@ proyecto_big_data/
 - **Subida MinIO**: `boto3` sin callbacks progreso (evita errores compatibilidad)
 
 ### ETL en Spark (`src/etl/etl.py`)
+
 ```python
 # Configuración crítica para MinIO + MongoDB
 spark = SparkSession.builder \
@@ -135,6 +142,7 @@ spark = SparkSession.builder \
     .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem") \
     .getOrCreate()
 ```
+
 - **Limpieza**: Nulls en claves, rating ∈ [1,5], deduplicación `(user_id_hash, parent_asin, timestamp)`
 - **Anonimización**: `user_id` → `sha2(user_id, 256)` (original dropped)
 - **Join**: Left join reviews ⟕ meta ON `parent_asin` (preserva todas reviews)
@@ -143,13 +151,15 @@ spark = SparkSession.builder \
 - **MongoDB**: Overwrite collection `bigdata_amazon.appliances_analytics` con índices
 
 ### Gobierno de Datos (`governance/`)
-| Archivo | Propósito |
-|---------|-----------|
-| `data_dictionary.md` | Esquema completo 4 capas con origen/tipo/transformación |
-| `data_quality_checks.py` | 5 categorías checks → `gold/governance/data_quality_report.json` |
+
+| Archivo                   | Propósito                                                              |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `data_dictionary.md`      | Esquema completo 4 capas con origen/tipo/transformación                |
+| `data_quality_checks.py`  | 5 categorías checks → `gold/governance/data_quality_report.json`       |
 | `lineage_and_security.md` | Grafo lineage, anonimización, clasificación, RBAC, CAP, procedimientos |
 
 ### Analítica (`src/analytics/business_insights.py`)
+
 1. **Descriptiva**: Evolución temporal, distribución rating, top/bottom productos, verified purchase
 2. **NLP/MLlib**: Keywords reviews negativas (CountVectorizer), correlación longitud-rating, LogisticRegression sentimiento
 3. **Anomalías**: Productos polarizados (stddev>1.5), picos temporales (z-score>3), usuarios intensivos, reviews sospechosas
@@ -189,6 +199,7 @@ docker exec mongo1 mongosh --eval 'rs.status()' --quiet
 ## 📊 Evidencia de Ejecución
 
 Tras pipeline completo:
+
 ```
 docs/results/
 ├── yearly_trends.png              # Reviews/año + rating medio
@@ -224,21 +235,17 @@ docs/results/
 
 ## 🛠️ Troubleshooting Común
 
-| Problema | Solución |
-|----------|----------|
-| `docker compose up` falla puertos | `docker compose down -v` y liberar puertos 9000, 27017, 8080 |
-| MinIO `401 Unauthorized` | Usar imagen `cgr.dev/chainguard/minio:latest` (no quay.io) |
-| Spark jars no descargan | `user: root` en compose + `/root/.ivy2` writable |
-| MongoDB keyFile permisos Windows | **No usar keyFile**; Replica Set sin auth para dev local |
-| Rutas Windows en Git Bash | `MSYS_NO_PATHCONV=1` en `init-cluster.sh` |
-| Memoria Spark insuficiente | Aumentar `SPARK_WORKER_MEMORY` en compose o `docker compose up --scale spark-worker=3` |
+| Problema                          | Solución                                                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `docker compose up` falla puertos | `docker compose down -v` y liberar puertos 9000, 27017, 8080                           |
+| MinIO `401 Unauthorized`          | Usar imagen `cgr.dev/chainguard/minio:latest` (no quay.io)                             |
+| Spark jars no descargan           | `user: root` en compose + `/root/.ivy2` writable                                       |
+| MongoDB keyFile permisos Windows  | **No usar keyFile**; Replica Set sin auth para dev local                               |
+| Rutas Windows en Git Bash         | `MSYS_NO_PATHCONV=1` en `init-cluster.sh`                                              |
+| Memoria Spark insuficiente        | Aumentar `SPARK_WORKER_MEMORY` en compose o `docker compose up --scale spark-worker=3` |
 
 ---
 
 ## 📄 Licencia
 
 Proyecto académico - Amazon Reviews 2023 (McAuley Lab) dataset público para investigación.
-
----
-
-**Generado con** [Claude Code](https://claude.com/claude-code) · **Arquitectura**: On-premise contenedorizada · **Stack**: MinIO + Spark + MongoDB + Python
