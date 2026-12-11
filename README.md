@@ -203,27 +203,27 @@ docker exec spark-master /opt/spark/bin/spark-submit `
 
 #### En Linux / macOS / Windows Git Bash (MINGW64)
 
-# En Windows Git Bash, evita que MSYS2 traduzca rutas POSIX (/app/...)
+En Windows Git Bash, evita que MSYS2 traduzca rutas POSIX (/app/...)
 
 ```powershell
 export MSYS_NO_PATHCONV=1
 ```
 
-# 1. Levantar infraestructura e inicializar Replica Set rs0 + buckets MinIO
+1. Levantar infraestructura e inicializar Replica Set rs0 + buckets MinIO
 
 ```powershell
 docker compose up -d
 ./init-cluster.sh
 ```
 
-# 2. Ingesta
+2. Ingesta
 
 ```powershell
 docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
 docker exec spark-master python3 /app/src/ingest/ingest.py
 ```
 
-# 3. ETL Distribuido en PySpark
+3. ETL Distribuido en PySpark
 
 ```powershell
 docker exec spark-master /opt/spark/bin/spark-submit \
@@ -232,7 +232,7 @@ docker exec spark-master /opt/spark/bin/spark-submit \
   /app/src/etl/etl.py
 ```
 
-# 4. Auditoría de Calidad de Datos
+4. Auditoría de Calidad de Datos
 
 ```powershell
 docker exec spark-master /opt/spark/bin/spark-submit \
@@ -241,7 +241,7 @@ docker exec spark-master /opt/spark/bin/spark-submit \
   /app/governance/data_quality_checks.py
 ```
 
-# 5. Analítica Descriptiva y MLlib
+5. Analítica Descriptiva y MLlib
 
 ```powershell
 docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
