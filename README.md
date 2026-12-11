@@ -127,6 +127,8 @@ _Hallazgo de la agregación:_ Las reseñas verificadas de **1 estrella** acumula
 - **Limitación 2 (Corte Temporal 2023):** El dataset público de UCSD cubre parcialmente el año 2023, explicando el descenso aparente en la última barra anual.
 - **Decisión de Negocio:** Priorizar auditorías de control de calidad sobre líneas de electrodomésticos mayores del Bottom 10 y reforzar el inventario de refacciones de alta rotación.
 
+> _Nota:_ El pipeline analítico completo (`business_insights.py`) genera además 4 visualizaciones complementarias de NLP, anomalías y agrupamiento K-Means (`negative_keywords.png`, `review_length_by_rating.png`, `temporal_anomalies.png` y `product_clusters.png`) almacenadas directamente en `docs/results/`.
+
 ---
 
 ## 5. Tolerancia a Fallos y Auditoría de Calidad
