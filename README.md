@@ -38,7 +38,7 @@
                                                                                        ▼
                     ┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐
                     │ Entregables  │◀───│ Analítica ML │◀───│ MongoDB rs0  │◀───│              │
-                    │ (Docx/Pptx)  │    │ (SQL/KMeans) │    │ (992.7k docs)│    │              │
+                    │ (Docx/Pptx)  │    │ (SQL/KMeans) │    │ (2.1M docs)  │    │              │
                     └──────────────┘    └──────────────┘    └──────────────┘    └──────────────┘
 ```
 
@@ -46,7 +46,7 @@
 | :---------------------------- | :------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Almacenamiento Lakehouse**  | MinIO (S3-Compatible)           | Separa las zonas `bronze` (datos crudos inmutables), `silver` (datos limpios particionados por `year` y `rating`) y `gold` (agregados analíticos) mediante volúmenes persistentes. |
 | **Procesamiento Distribuido** | Apache Spark 3.5 (PySpark)      | Ejecuta depuración, _left join_ distribuido, anonimización SHA-256 de `user_id`, auditoría de calidad y modelos de analítica/MLlib.                                                |
-| **Base de Datos NoSQL**       | MongoDB 7.0 Replica Set (`rs0`) | Almacena **992,768 documentos BSON** enriquecidos (`bigdata_amazon.appliances_analytics`) garantizando consistencia fuerte (**CP**) y recuperación automática (_failover_).        |
+| **Base de Datos NoSQL**       | MongoDB 7.0 Replica Set (`rs0`) | Almacena **2,105,948 documentos BSON** enriquecidos (`bigdata_amazon.appliances_analytics`) garantizando consistencia fuerte (**CP**) y recuperación automática (_failover_).        |
 | **Gobierno y Calidad**        | Python + PySpark                | Evalúa 18 reglas automatizadas (completitud, validez, unicidad y consistencia) y documenta el diccionario de datos y linaje columna a columna.                                     |
 | **Orquestación**              | Docker Compose + Bash           | Despliega los servicios en una red puente aislada (`bigdata-net`) e inicializa el clúster mediante `init-cluster.sh`.                                                              |
 
@@ -64,7 +64,7 @@ Se seleccionó **MongoDB 7.0** frente a alternativas clave-valor (Redis), column
 
 ```javascript
 db.appliances_analytics.countDocuments();
-// Salida real verificada: 992768
+// Salida real verificada: 2105948
 ```
 
 #### Consulta 2 — Recuperación Filtrada sobre Índices Compuestos (`year`, `rating`)
@@ -139,7 +139,7 @@ _Hallazgo de la agregación:_ Las reseñas verificadas de **1 estrella** acumula
 | :-------------------------------------------- | :-------------------- | :------------------------------------------------------------------------ |
 | **Detección de caída (`docker stop mongo1`)** | ~2 – 3 segundos       | Pérdida de _heartbeats_ detectada por `mongo2` y `mongo3`.                |
 | **Tiempo de elección (RTO)**                  | **~10 – 12 segundos** | `mongo2:27017` promovido automáticamente a `PRIMARY` (term 4).            |
-| **Pérdida de datos (RPO)**                    | **0 documentos**      | Conteo intacto de **992,768 documentos** durante y después del fallo.     |
+| **Pérdida de datos (RPO)**                    | **0 documentos**      | Conteo intacto de **2,105,948 documentos** durante y después del fallo.     |
 | **Recuperación (`docker start mongo1`)**      | ~20 – 25 segundos     | Sincronización automática de `oplog` y retorno de los 3 nodos saludables. |
 
 ### Auditoría de Calidad de Datos (`governance/data_quality_checks.py`)

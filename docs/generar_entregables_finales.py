@@ -701,7 +701,7 @@ add_card(
     [
         (
             "Meta Técnica: ",
-            "Procesar el 100% del dataset UCSD Appliances (2.1M+ reseñas, 94,319 productos), auditar 18 reglas de calidad de datos, persistir 992,768 documentos en MongoDB Replica Set (RTO < 15s) y generar indicadores accionables.",
+            "Procesar el 100% del dataset UCSD Appliances (2.1M+ reseñas, 94,319 productos), auditar 18 reglas de calidad de datos, persistir 2,105,948 documentos en MongoDB Replica Set (RTO < 15s) y generar indicadores accionables.",
         )
     ],
     accent_color=C_NAVY,
@@ -800,7 +800,7 @@ stages = [
     ("4. Silver & Gold", "Parquet columnar\n2.1M Silver\n5 tablas Gold", C_NAVY),
     (
         "5. MongoDB rs0",
-        "Replica Set 3 nodos\n992,768 docs BSON\nFailover automático",
+        "Replica Set 3 nodos\n2,105,948 docs BSON\nFailover automático",
         C_BLUE,
     ),
 ]
@@ -931,7 +931,7 @@ add_card(
     [
         (
             "Consulta 1 (Conteo e Integridad): ",
-            "db.appliances_analytics.countDocuments() → 992,768 documentos.",
+            "db.appliances_analytics.countDocuments() → 2,105,948 documentos.",
         ),
         (
             "Consulta 2 (Filtro Indexado): ",

@@ -256,7 +256,7 @@ docker exec mongo2 mongosh --eval 'rs.isMaster()' --quiet
 # ismaster: true, primary: "mongo2:27017", isWritablePrimary: true
 
 docker exec mongo2 mongosh --eval 'db.appliances_analytics.countDocuments()' bigdata_amazon
-# 992768
+# 2105948
 ```
 
 ```bash
@@ -278,7 +278,7 @@ mongo3:27017: SECONDARY
 |---------|-----------------|
 | **Tiempo detección fallo** | ~2-3 segundos (heartbeat 2s default) |
 | **Tiempo elección nuevo PRIMARY** | ~10-12 segundos (stepUpRequestSkipDryRun) |
-| **Pérdida datos** | 0 (escrituras en mayoría replicada `w:majority` default, conteo 992,768 docs intacto) |
+| **Pérdida datos** | 0 (escrituras en mayoría replicada `w:majority` default, conteo 2,105,948 docs intacto) |
 | **Tiempo resincronización mongo1** | ~20-25 segundos (initialSync + priorityTakeover a PRIMARY) |
 | **Disponibilidad lecturas** | Ininterrumpida (mongo2 PRIMARY acepta lecturas/escrituras durante failover) |
 
@@ -304,7 +304,7 @@ mongo3:27017: SECONDARY
 | **Gold - category_analytics** | 31 categorías | ✅ 2 archivos |
 | **Gold - rating_distribution** | 5 ratings (1-5) | ✅ 2 archivos |
 | **Gold - top_products** | Top 100 (min 10 reviews) | ✅ 2 archivos |
-| **MongoDB** (appliances_analytics) | 992,768 documentos | ✅ Índices creados |
+| **MongoDB** (appliances_analytics) | 2,105,948 documentos | ✅ Índices creados |
 
 ### 8.3 Gobierno de Datos - Quality Checks (Ejecución Real)
 ```
@@ -358,7 +358,7 @@ Skipped:      0
 | Estado inicial | `rs.status()` | mongo1 PRIMARY, mongo2/3 SECONDARY |
 | Fallo primario | `docker stop mongo1` | Container detenido |
 | Failover automático | (espera ~12s) | mongo2 → PRIMARY (term 4) |
-| Verificación datos | `db.appliances_analytics.countDocuments()` | **992,768** (intacto) |
+| Verificación datos | `db.appliances_analytics.countDocuments()` | **2,105,948** (intacto) |
 | Recuperación | `docker start mongo1` | mongo1 → SECONDARY → PRIMARY (term 5) |
 | Estado final | `rs.status()` | 3 nodos healthy, mongo1 PRIMARY |
 
