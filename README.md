@@ -1,251 +1,198 @@
-# Amazon Reviews 2023 - Appliances Analytics Platform
+# Amazon Reviews 2023 — Plataforma Analítica End-to-End (Línea NoSQL)
 
-**End-to-End Big Data Pipeline**: Ingesta → Procesamiento Distribuido → Almacenamiento NoSQL → Gobierno de Datos → Analítica de Negocio
-
----
-
-## 🏗️ Arquitectura
-
-```
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│   FUENTE    │───▶│  INGESTA    │───▶│   BRONZE    │───▶│    ETL      │───▶│  SILVER     │
-│  (UCSD      │    │  (Python)   │    │  (MinIO)    │    │  (PySpark)  │    │  (Parquet)  │
-│  McAuley)   │    │             │    │             │    │             │    │             │
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘    └──────┬──────┘
-                                                                                   │
-                    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐          │
-                    │ GOBERNANZA  │◀───│    GOLD     │◀───│             │          │
-                    │  (Checks)   │    │  (Parquet)  │    │             │          │
-                    └─────────────┘    └─────────────┘    └─────────────┘          │
-                                                                                   ▼
-                    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-                    │  INFORME    │◀───│ ANALÍTICA   │◀───│   MONGO     │◀───│             │
-                    │  TÉCNICO    │    │ (PySpark/ML)│    │  (Replica)  │    │             │
-                    └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-```
-
-**Stack**: Docker Compose · MinIO (S3) · Apache Spark 3.5 · MongoDB 7.0 Replica Set · PySpark MLlib
+**Pipeline Distribuido de Big Data**: Ingesta Reproducible → Lakehouse Medallion (MinIO) → ETL & MLlib (PySpark 3.5) → Persistencia Documental (MongoDB Replica Set `rs0`) → Gobierno y Auditoría de Datos.
 
 ---
 
-## 🚀 Inicio Rápido
+## 1. Problema Analítico y Preguntas de Investigación
+
+### Pregunta Principal
+* **¿Qué factores de producto, temporalidad y verificación de compra determinan la satisfacción del cliente (`rating` 1–5) y la polarización de opiniones en más de 2.1 millones de reseñas de electrodomésticos en Amazon?**
+
+### Preguntas Secundarias
+1. **Evolución Temporal y Verificación:** ¿Cómo ha evolucionado el volumen anual de reseñas y la calificación promedio entre 2000 y 2023, y qué efecto tiene la compra verificada (`verified_purchase`) sobre la estabilidad de las calificaciones y la utilidad percibida por otros usuarios?
+2. **Segmentación y Desempeño de Catálogo:** ¿Qué categorías y artículos específicos concentran los mayores niveles de satisfacción o rechazo recurrente, y qué perfiles de productos emergen al aplicar agrupamiento no supervisado (*K-Means*)?
+
+### Justificación Big Data (Volumen, Variedad y Velocidad)
+* **Volumen (Escala):** **2,105,948 reseñas** depuradas y **94,319 productos únicos** (~516.6 MB de ingesta cruda en zona `bronze`, organizados en **762 particiones** columnares Parquet en `silver`).
+* **Variedad (Esquema Polimórfico):** Integración de texto no estructurado (`title`, `text`), arreglos y metadatos anidados en JSON (`features`, `categories`, `details`), valores numéricos y marcas temporales.
+* **Velocidad (Ingesta en Flujo y Particionamiento):** Lectura *streaming* directa sobre archivos comprimidos `.jsonl.gz` mediante `gzip.open` con verificación criptográfica SHA-256 y procesamiento distribuido en memoria con Apache Spark.
+
+---
+
+## 2. Arquitectura Real del Pipeline
+
+```text
+┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐
+│  UCSD Lab    │───▶│ Ingesta Py   │───▶│ MinIO Bronze │───▶│ PySpark ETL  │───▶│ MinIO Silver │
+│ (Amazon 2023)│    │ (SHA-256)    │    │ (3 obj raw)  │    │ (Join + PII) │    │ (762 Parquet)│
+└──────────────┘    └──────────────┘    └──────────────┘    └──────────────┘    └──────┬───────┘
+                                                                                       │
+                    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐           │
+                    │  Gobierno    │◀───│  MinIO Gold  │◀───│              │           │
+                    │ (18 Checks)  │    │  (5 Tablas)  │    │              │           │
+                    └──────────────┘    └──────────────┘    └──────────────┘           │
+                                                                                       ▼
+                    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐
+                    │ Entregables  │◀───│ Analítica ML │◀───│ MongoDB rs0  │◀───│              │
+                    │ (Docx/Pptx)  │    │ (SQL/KMeans) │    │ (992.7k docs)│    │              │
+                    └──────────────┘    └──────────────┘    └──────────────┘    └──────────────┘
+```
+
+| Capa / Servicio | Tecnología Implementada | Responsabilidad en el Ecosistema |
+| :--- | :--- | :--- |
+| **Almacenamiento Lakehouse** | MinIO (S3-Compatible) | Separa las zonas `bronze` (datos crudos inmutables), `silver` (datos limpios particionados por `year` y `rating`) y `gold` (agregados analíticos) mediante volúmenes persistentes. |
+| **Procesamiento Distribuido** | Apache Spark 3.5 (PySpark) | Ejecuta depuración, *left join* distribuido, anonimización SHA-256 de `user_id`, auditoría de calidad y modelos de analítica/MLlib. |
+| **Base de Datos NoSQL** | MongoDB 7.0 Replica Set (`rs0`) | Almacena **992,768 documentos BSON** enriquecidos (`bigdata_amazon.appliances_analytics`) garantizando consistencia fuerte (**CP**) y recuperación automática (*failover*). |
+| **Gobierno y Calidad** | Python + PySpark | Evalúa 18 reglas automatizadas (completitud, validez, unicidad y consistencia) y documenta el diccionario de datos y linaje columna a columna. |
+| **Orquestación** | Docker Compose + Bash | Despliega los servicios en una red puente aislada (`bigdata-net`) e inicializa el clúster mediante `init-cluster.sh`. |
+
+---
+
+## 3. Línea NoSQL: Modelado Documental, Teorema CAP y Consultas
+
+### Justificación de Selección Tecnológica
+Se seleccionó **MongoDB 7.0** frente a alternativas clave-valor (Redis), columnares (Cassandra) o grafos (Neo4j) porque los productos de electrodomésticos presentan atributos técnicos heterogéneos que se modelan de forma natural como documentos BSON sin generar nulos estructurales. Bajo el **Teorema CAP**, el Replica Set de 3 nodos (`rs0`) opera como un sistema **CP** (consistencia fuerte ante particiones mediante `w:majority`), asegurando que las lecturas analíticas reflejen lotes íntegros y confirmados.
+
+### Evidencia de Consultas Ejecutadas en MongoDB (`bigdata_amazon`)
+
+#### Consulta 1 — Verificación de Carga e Integridad de Colección
+```javascript
+db.appliances_analytics.countDocuments()
+// Salida real verificada: 992768
+```
+
+#### Consulta 2 — Recuperación Filtrada sobre Índices Compuestos (`year`, `rating`)
+```javascript
+db.appliances_analytics.find(
+  { year: 2021, rating: 5, verified_purchase: true },
+  { parent_asin: 1, product_title: 1, rating: 1, helpful_vote: 1, _id: 0 }
+).limit(5)
+```
+
+#### Consulta 3 — Aggregation Pipeline (`$match` + `$group` + `$sort`)
+```javascript
+db.appliances_analytics.aggregate([
+  { $match: { verified_purchase: true } },
+  {
+    $group: {
+      _id: "$rating",
+      total_resenas: { $sum: 1 },
+      promedio_votos_utiles: { $avg: "$helpful_vote" },
+      longitud_promedio_texto: { $avg: { $strLenCP: "$text_clean" } }
+    }
+  },
+  { $sort: { _id: -1 } }
+])
+```
+*Hallazgo de la agregación:* Las reseñas verificadas de **1 estrella** acumulan el mayor promedio de votos útiles (`helpful_vote`) y mayor longitud textual, demostrando que los compradores consultan activamente las críticas detalladas antes de adquirir electrodomésticos de alto costo.
+
+---
+
+## 4. Resultados Analíticos, Indicadores Clave y Visualizaciones
+
+### Tres Indicadores Clave Validados
+1. **Polarización Bimodal (`69.85%` vs. `11.74%`):** De los **2,105,948 registros** en `silver`, **1,470,933** tienen calificación de 5 estrellas y **247,203** de 1 estrella, configurando una distribución en forma de J típica del comercio electrónico.
+2. **Crecimiento Histórico Sostenido (`341,000+` reseñas en 2021):** Expansión superior a 20× entre 2012 y 2021 con una calificación promedio estabilizada entre `4.2` y `4.3` estrellas durante la última década.
+3. **Diferenciación por Tipo de Artículo (`94,319` productos):** Las refacciones y accesorios específicos (filtros, interruptores, perillas) dominan el Top 10 (~5.0 estrellas), mientras que lavadoras y refrigeradores completos concentran las quejas en el Bottom 10.
+
+### Evidencia Gráfica (`docs/results/`)
+
+#### 1. Distribución Global de Calificaciones (1–5 Estrellas)
+![Distribución de Calificaciones](docs/results/rating_distribution.png)
+
+#### 2. Comparativa Top 10 vs. Bottom 10 Productos (Mínimo 20 Reseñas)
+![Top y Bottom Productos](docs/results/top_bottom_products.png)
+
+#### 3. Evolución Histórica Anual de Reseñas y Calificación Media (2000–2023)
+![Tendencias Anuales](docs/results/yearly_trends.png)
+
+### Limitaciones Metodológicas y Decisiones Sustentadas
+* **Limitación 1 (Sesgo de Autoselección):** Los compradores con experiencias neutras (2 y 3 estrellas) participan en menor proporción que aquellos altamente satisfechos o insatisfechos.
+* **Limitación 2 (Corte Temporal 2023):** El dataset público de UCSD cubre parcialmente el año 2023, explicando el descenso aparente en la última barra anual.
+* **Decisión de Negocio:** Priorizar auditorías de control de calidad sobre líneas de electrodomésticos mayores del Bottom 10 y reforzar el inventario de refacciones de alta rotación.
+
+---
+
+## 5. Tolerancia a Fallos y Auditoría de Calidad
+
+### Prueba Real de Failover en MongoDB Replica Set (`rs0`)
+| Métrica de Resiliencia | Resultado Medido | Evidencia |
+| :--- | :--- | :--- |
+| **Detección de caída (`docker stop mongo1`)** | ~2 – 3 segundos | Pérdida de *heartbeats* detectada por `mongo2` y `mongo3`. |
+| **Tiempo de elección (RTO)** | **~10 – 12 segundos** | `mongo2:27017` promovido automáticamente a `PRIMARY` (term 4). |
+| **Pérdida de datos (RPO)** | **0 documentos** | Conteo intacto de **992,768 documentos** durante y después del fallo. |
+| **Recuperación (`docker start mongo1`)** | ~20 – 25 segundos | Sincronización automática de `oplog` y retorno de los 3 nodos saludables. |
+
+### Auditoría de Calidad de Datos (`governance/data_quality_checks.py`)
+* **Resultado Global:** **18 reglas ejecutadas → 16 PASS, 2 WARN, 0 FAIL** (reporte almacenado en `gold/governance/data_quality_report.json`).
+* **Privacidad (PII):** El identificador `user_id` se transforma en `silver` mediante hash determinístico **SHA-256** (`user_id_hash`), eliminando el identificador original.
+
+---
+
+## 6. Guía de Reproducibilidad
 
 ### Prerrequisitos
+* **Docker Desktop** con al menos 4 GB de RAM asignados y terminal **Git Bash** (Windows) o Unix.
+* Puertos disponibles: `9000`, `9001`, `8080`, `8081`, `27017`, `27018`, `27019`.
 
-- **Docker Desktop** (Windows/Mac/Linux) con 4GB+ RAM asignados
-- **Git Bash** (Windows) o terminal Unix
-- Puertos libres: `9000, 9001, 27017, 27018, 27019, 8080, 8081`
-
-### 1. Levantar Infraestructura
-
+### Ejecución Completa Paso a Paso
 ```bash
-cd proyecto_big_data
+# 1. Clonar repositorio y levantar infraestructura
+git clone https://github.com/ShyAd1/proyecto-big-data-nosql.git
+cd proyecto-big-data-nosql
 docker compose up -d
 ./init-cluster.sh
-```
 
-> `init-cluster.sh` inicializa MongoDB Replica Set `rs0` (3 nodos) y crea buckets MinIO: `bronze`, `silver`, `gold`.
-
-### 2. Ejecutar Pipeline Completo
-
-```bash
-# Ingesta: descarga UCSD → cache local SHA-256 → MinIO Bronze (3 objetos)
+# 2. Ingesta desde UCSD McAuley Lab (con caché local SHA-256 en data/downloads/)
 docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
 docker exec spark-master python /app/src/ingest/ingest.py
 
-# ETL: Bronze → Silver (particionado year/rating) + Gold (5 tablas) + MongoDB
+# 3. ETL Distribuido en PySpark (Bronze -> Silver Parquet + Gold Parquet + MongoDB)
 docker exec spark-master python /app/src/etl/etl.py
 
-# Gobierno: quality checks → reporte JSON en gold/governance/
+# 4. Auditoría de Calidad de Datos (18 checks)
 docker exec spark-master python /app/governance/data_quality_checks.py
 
-# Analítica: 7 gráficos + JSON + CSV en docs/results/
+# 5. Analítica Descriptiva y MLlib (generación de métricas y gráficas)
 docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
 docker exec spark-master python /app/src/analytics/business_insights.py
 ```
 
-### 3. Verificar Resultados
-
-| Servicio            | URL                         | Credenciales                   |
-| ------------------- | --------------------------- | ------------------------------ |
-| **MinIO Console**   | http://localhost:9001       | `minioadmin` / `minioadmin123` |
-| **Spark Master UI** | http://localhost:8080       | -                              |
-| **Spark Worker UI** | http://localhost:8081       | -                              |
-| **MongoDB Primary** | `mongodb://localhost:27017` | Replica Set `rs0`              |
-
-```bash
-# Verificar datos en MinIO
-docker exec spark-master aws s3 ls s3://bronze/ --endpoint-url http://minio:9000 --recursive
-docker exec spark-master aws s3 ls s3://silver/ --endpoint-url http://minio:9000 --recursive
-docker exec spark-master aws s3 ls s3://gold/ --endpoint-url http://minio:9000 --recursive
-
-# Verificar MongoDB
-docker exec mongo1 mongosh --eval 'db.appliances_analytics.countDocuments()' bigdata_amazon
-
-# Ver resultados analíticos
-ls -la docs/results/
-```
+### Servicios Web Disponibles Durante la Ejecución
+* **Consola MinIO (S3):** `http://localhost:9001` (`minioadmin` / `minioadmin123`)
+* **Spark Master UI:** `http://localhost:8080`
+* **MongoDB Replica Set (`rs0`):** `mongodb://localhost:27017`
 
 ---
 
-## 📁 Estructura del Proyecto
+## 7. Estructura del Proyecto
 
-```
+```text
 proyecto_big_data/
-├── docker-compose          # Orquestación 6 servicios
-├── init-cluster.sh         # Init MongoDB RS + MinIO buckets
-├── GUIA_PROYECTO.md        # Especificación original
-├── README.md               # Este archivo
+├── docker-compose.yml                        # Orquestación de MinIO, Spark y MongoDB (3 nodos)
+├── init-cluster.sh                           # Inicialización de Replica Set rs0 y buckets S3
+├── README.md                                 # Documentación ejecutiva y guía reproducible
 ├── docs/
-│   ├── INFORME_TECNICO.md  # Documentación completa (arquitectura, modelo, gov, analytics, fault tolerance)
-│   └── results/            # Gráficos PNG, JSON, CSV generados por analytics
+│   ├── INVESTIGACION_NOSQL_DOCUMENTAL.docx   # Investigación documental NoSQL (5–8 págs. + referencias)
+│   ├── PRESENTACION_PROYECTO_BIGDATA.pptx    # Presentación documental de 8 diapositivas
+│   ├── INFORME_TECNICO.md                    # Bitácora técnica detallada y salidas reales
+│   └── results/                              # Gráficas PNG generadas por PySpark
 ├── governance/
-│   ├── data_dictionary.md  # Catálogo campos Bronze/Silver/Gold/Mongo
-│   ├── data_quality_checks.py  # Validador completitud/validez/unicidad/consistencia
-│   └── lineage_and_security.md # Linaje completo + seguridad + RBAC + CAP
-├── src/
-│   ├── ingest/
-│   │   ├── ingest.py       # Descarga UCSD + cache SHA-256 + enriquecimiento + MinIO
-│   │   └── requirements.txt
-│   ├── etl/
-│   │   ├── etl.py          # Spark: clean, join, Silver partitionBy, Gold agg, MongoDB write
-│   │   └── requirements.txt
-│   └── analytics/
-│       ├── business_insights.py  # PySpark SQL + MLlib (descriptiva, NLP, anomalías, KMeans)
-│       └── requirements.txt
-└── data/downloads/         # Cache local archivos .gz + manifest JSON
+│   ├── data_dictionary.md                    # Diccionario de datos (Bronze, Silver, Gold y MongoDB)
+│   ├── data_quality_checks.py                # Validador automatizado de 18 reglas de calidad
+│   └── lineage_and_security.md               # Linaje end-to-end, anonimización SHA-256 y RBAC
+└── src/
+    ├── ingest/                               # Descarga UCSD, validación SHA-256 y carga a Bronze
+    ├── etl/                                  # Limpieza, join, particionamiento y carga a Gold/MongoDB
+    └── analytics/                            # Estadística descriptiva, NLP, anomalías y K-Means
 ```
 
 ---
 
-## 🔧 Detalles Técnicos Clave
+## 8. Declaración de Transparencia, Procedencia y Uso de IA
 
-### Ingesta Robusta (`src/ingest/ingest.py`)
-
-- **Fuente oficial**: `https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/Appliances.jsonl.gz` + `meta_categories/meta_Appliances.jsonl.gz`
-- **Caché local**: `data/downloads/cache_manifest.json` con SHA-256; reutiliza descargas previas
-- **Lectura streaming**: `gzip.open` directo sin descomprimir intermedio
-- **Enriquecimiento**: Agregados reviews+meta → `enriched_products.json`
-- **Subida MinIO**: `boto3` sin callbacks progreso (evita errores compatibilidad)
-
-### ETL en Spark (`src/etl/etl.py`)
-
-```python
-# Configuración crítica para MinIO + MongoDB
-spark = SparkSession.builder \
-    .config("spark.jars.packages",
-        "org.apache.hadoop:hadoop-aws:3.3.4,"
-        "com.amazonaws:aws-java-sdk-bundle:1.12.480,"
-        "org.mongodb.spark:mongo-spark-connector_2.12:10.3.0") \
-    .config("spark.hadoop.fs.s3a.endpoint", "http://minio:9000") \
-    .config("spark.hadoop.fs.s3a.path.style.access", "true") \
-    .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem") \
-    .getOrCreate()
-```
-
-- **Limpieza**: Nulls en claves, rating ∈ [1,5], deduplicación `(user_id_hash, parent_asin, timestamp)`
-- **Anonimización**: `user_id` → `sha2(user_id, 256)` (original dropped)
-- **Join**: Left join reviews ⟕ meta ON `parent_asin` (preserva todas reviews)
-- **Silver**: Parquet particionado `year`, `rating`
-- **Gold**: 5 tablas analíticas (product, yearly, category, rating_dist, top_products)
-- **MongoDB**: Overwrite collection `bigdata_amazon.appliances_analytics` con índices
-
-### Gobierno de Datos (`governance/`)
-
-| Archivo                   | Propósito                                                              |
-| ------------------------- | ---------------------------------------------------------------------- |
-| `data_dictionary.md`      | Esquema completo 4 capas con origen/tipo/transformación                |
-| `data_quality_checks.py`  | 5 categorías checks → `gold/governance/data_quality_report.json`       |
-| `lineage_and_security.md` | Grafo lineage, anonimización, clasificación, RBAC, CAP, procedimientos |
-
-### Analítica (`src/analytics/business_insights.py`)
-
-1. **Descriptiva**: Evolución temporal, distribución rating, top/bottom productos, verified purchase
-2. **NLP/MLlib**: Keywords reviews negativas (CountVectorizer), correlación longitud-rating, LogisticRegression sentimiento
-3. **Anomalías**: Productos polarizados (stddev>1.5), picos temporales (z-score>3), usuarios intensivos, reviews sospechosas
-4. **Clustering**: KMeans k=4 sobre features producto escaladas → perfiles de cluster + CSV asignaciones
-
-**Outputs**: `docs/results/*.png` (7 gráficos), `analytics_results.json`, `product_cluster_assignments.csv`
-
----
-
-## 🛡️ Prueba de Tolerancia a Fallos (MongoDB Replica Set)
-
-```bash
-# 1. Estado inicial
-docker exec mongo1 mongosh --eval 'rs.status()' --quiet
-# mongo1: PRIMARY (priority 2), mongo2/3: SECONDARY
-
-# 2. Simular caída primario
-docker stop mongo1
-
-# 3. Verificar failover automático (~5-10s)
-docker exec mongo2 mongosh --eval 'rs.status()' --quiet
-# mongo2: PRIMARY, mongo3: SECONDARY, mongo1: DOWN
-
-# 4. Verificar continuidad operativa
-docker exec mongo2 mongosh --eval 'db.appliances_analytics.countDocuments()' bigdata_amazon
-
-# 5. Recuperar nodo
-docker start mongo1
-docker exec mongo1 mongosh --eval 'rs.status()' --quiet
-# mongo1: SECONDARY (sync automático)
-```
-
-**Resultados**: RTO < 30s, RPO = 0 (escrituras `w:majority`), 0 pérdida datos. Documentado en `docs/INFORME_TECNICO.md` §6.
-
----
-
-## 📊 Evidencia de Ejecución
-
-Tras pipeline completo:
-
-```
-docs/results/
-├── yearly_trends.png              # Reviews/año + rating medio
-├── rating_distribution.png        # Histograma 1-5 estrellas
-├── top_bottom_products.png        # Top/Bottom 10 productos
-├── negative_keywords.png          # Top 20 términos reviews negativas
-├── review_length_by_rating.png    # Longitud vs rating vs verified
-├── temporal_anomalies.png         # Serie diaria + outliers z-score
-├── product_clusters.png           # 4 clusters perfil radar
-├── analytics_results.json         # Todos los métricas consolidados
-└── product_cluster_assignments.csv # parent_asin → cluster_id
-```
-
----
-
-## 🔐 Seguridad y Privacidad
-
-- **PII**: `user_id` hasheado SHA-256 en Silver (determinístico, original eliminado)
-- **Red**: Docker bridge `bigdata-net` aisla servicios; solo puertos declarados expuestos
-- **Credenciales**: Desarrollo en `docker-compose.yml`; producción → Docker Secrets / Vault
-- **Clasificación**: Bronze (público), Silver/Gold/Mongo (interno, anonimizado)
-
----
-
-## 📚 Documentación Completa
-
-- **Informe Técnico**: `docs/INFORME_TECNICO.md` (arquitectura, modelado, ETL, gobierno, analítica, fault tolerance)
-- **Diccionario de Datos**: `governance/data_dictionary.md`
-- **Linaje y Seguridad**: `governance/lineage_and_security.md`
-- **Guía Original**: `GUIA_PROYECTO.md`
-
----
-
-## 🛠️ Troubleshooting Común
-
-| Problema                          | Solución                                                                               |
-| --------------------------------- | -------------------------------------------------------------------------------------- |
-| `docker compose up` falla puertos | `docker compose down -v` y liberar puertos 9000, 27017, 8080                           |
-| MinIO `401 Unauthorized`          | Usar imagen `cgr.dev/chainguard/minio:latest` (no quay.io)                             |
-| Spark jars no descargan           | `user: root` en compose + `/root/.ivy2` writable                                       |
-| MongoDB keyFile permisos Windows  | **No usar keyFile**; Replica Set sin auth para dev local                               |
-| Rutas Windows en Git Bash         | `MSYS_NO_PATHCONV=1` en `init-cluster.sh`                                              |
-| Memoria Spark insuficiente        | Aumentar `SPARK_WORKER_MEMORY` en compose o `docker compose up --scale spark-worker=3` |
-
----
-
-## 📄 Licencia
-
-Proyecto académico - Amazon Reviews 2023 (McAuley Lab) dataset público para investigación.
+* **Procedencia de los Datos:** Conjunto de datos público *Amazon Reviews 2023 (Appliances)* recopilado y publicado para investigación académica por McAuley Lab, University of California San Diego (Hou et al., 2024).
+* **Código Reutilizado y Dependencias:** Se emplearon bibliotecas y conectores oficiales de código abierto (`org.apache.hadoop:hadoop-aws:3.3.4`, `org.mongodb.spark:mongo-spark-connector_2.12:10.3.0`, `pyspark`, `boto3`, `python-docx`, `python-pptx`) junto con plantillas estándar de Docker Compose.
+* **Apoyo de Inteligencia Artificial:** Se utilizaron asistentes de inteligencia artificial (*Claude Code* y *Gemini*) como herramienta de apoyo para la estructuración modular del código PySpark, depuración de compatibilidad en contenedores Windows/Docker y edición de entregables documentales. Todos los scripts, consultas, validaciones de calidad y pruebas de *failover* fueron ejecutados y verificados directamente por el autor en su entorno local.
+* **Protección de Credenciales y Datos:** No se publican credenciales productivas ni datos personales sin anonimizar (`user_id` transformado mediante SHA-256; archivos crudos excluidos mediante `.gitignore`).
