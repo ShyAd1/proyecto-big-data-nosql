@@ -156,8 +156,6 @@ _Hallazgo de la agregación:_ Las reseñas verificadas de **1 estrella** acumula
 
 ### Ejecución Completa Paso a Paso
 
-> **Nota para Windows (Git Bash / MINGW64):** Anteponer `MSYS_NO_PATHCONV=1` a los comandos `docker exec` (o usar PowerShell) para evitar que MSYS2 traduzca `/app/...` a `C:/Program Files/Git/app/...`.
-
 ```bash
 # 1. Clonar repositorio y levantar infraestructura
 git clone https://github.com/ShyAd1/proyecto-big-data-nosql.git
@@ -166,18 +164,18 @@ docker compose up -d
 ./init-cluster.sh
 
 # 2. Ingesta desde UCSD McAuley Lab (con caché local SHA-256 en data/downloads/)
-MSYS_NO_PATHCONV=1 docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
-MSYS_NO_PATHCONV=1 docker exec spark-master python /app/src/ingest/ingest.py
+docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
+docker exec spark-master python3 /app/src/ingest/ingest.py
 
 # 3. ETL Distribuido en PySpark (Bronze -> Silver Parquet + Gold Parquet + MongoDB)
-MSYS_NO_PATHCONV=1 docker exec spark-master python /app/src/etl/etl.py
+docker exec spark-master python3 /app/src/etl/etl.py
 
 # 4. Auditoría de Calidad de Datos (18 checks)
-MSYS_NO_PATHCONV=1 docker exec spark-master python /app/governance/data_quality_checks.py
+docker exec spark-master python3 /app/governance/data_quality_checks.py
 
 # 5. Analítica Descriptiva y MLlib (generación de métricas y gráficas)
-MSYS_NO_PATHCONV=1 docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
-MSYS_NO_PATHCONV=1 docker exec spark-master python /app/src/analytics/business_insights.py
+docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
+docker exec spark-master python3 /app/src/analytics/business_insights.py
 ```
 
 ### Servicios Web Disponibles Durante la Ejecución
