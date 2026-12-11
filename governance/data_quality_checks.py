@@ -7,6 +7,7 @@ Validates data at Silver and Gold layers, generates quality report.
 import sys
 import json
 from datetime import datetime
+from pathlib import Path
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
     col, count, avg, min as spark_min, max as spark_max,
@@ -14,13 +15,9 @@ from pyspark.sql.functions import (
 )
 from pyspark.sql.types import StructType, StructField, StringType, LongType, DoubleType, IntegerType, BooleanType, TimestampType
 
-
-# Configuration
-MINIO_ENDPOINT = "http://minio:9000"
-MINIO_ACCESS_KEY = "minioadmin"
-MINIO_SECRET_KEY = "minioadmin123"
-SILVER_BUCKET = "silver"
-GOLD_BUCKET = "gold"
+# Add src to path for shared config
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+from config import MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY, SILVER_BUCKET, GOLD_BUCKET
 
 
 def create_spark_session():

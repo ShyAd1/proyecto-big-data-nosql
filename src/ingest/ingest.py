@@ -19,6 +19,9 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 from tqdm import tqdm
 
+# Add src to path for shared config
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from config import MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY, MINIO_REGION, BRONZE_BUCKET
 
 # Configuration
 DATA_DIR = Path(__file__).parent.parent.parent / "data" / "downloads"
@@ -34,16 +37,7 @@ META_URL = "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/met
 # These are placeholder - actual hashes computed on first run
 CACHE_FILE = DATA_DIR / "cache_manifest.json"
 
-# MinIO Configuration
-# Use Docker service name when running in container, localhost for local execution
-import os
-MINIO_ENDPOINT = os.environ.get("MINIO_ENDPOINT", "http://localhost:9000")
-MINIO_ACCESS_KEY = "minioadmin"
-MINIO_SECRET_KEY = "minioadmin123"
-MINIO_REGION = "us-east-1"
-
 # Bronze bucket paths
-BRONZE_BUCKET = "bronze"
 REVIEWS_OBJECT = "reviews/Appliances.jsonl.gz"
 META_OBJECT = "meta/meta_Appliances.jsonl.gz"
 ENRICHMENT_OBJECT = "enrichment/enriched_products.json"
@@ -78,16 +72,16 @@ def download_with_progress(url: str, dest: Path, expected_hash: str = None) -> b
     print(f"Destination: {dest}")
 
     try:
-        req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urlopen(req, timeout=30) as response:
-            total_size = int(response.headers.get('Content-Length', 0))
+            total_size = int(response.headers.get("Content-Length", 0))
 
             with open(dest, "wb") as f, tqdm(
                 total=total_size,
-                unit='B',
+                unit="B",
                 unit_scale=True,
                 unit_divisor=1024,
-                desc=dest.name
+                desc=dest.name,
             ) as pbar:
                 for chunk in iter(lambda: response.read(8192), b""):
                     f.write(chunk)
@@ -146,63 +140,63 @@ def create_enrichment_data(reviews_path: Path, meta_path: Path, output_path: Pat
 
     # Read metadata to get product info
     products = {}
-    with gzip.open(meta_path, 'rt', encoding='utf-8') as f:
+    with gzip.open(meta_path, "rt", encoding="utf-8") as f:
         for line in f:
             try:
                 record = json.loads(line.strip())
-                parent_asin = record.get('parent_asin')
+                parent_asin = record.get("parent_asin")
                 if parent_asin:
                     products[parent_asin] = {
-                        'parent_asin': parent_asin,
-                        'title': record.get('title', ''),
-                        'main_category': record.get('main_category', ''),
-                        'categories': record.get('categories', []),
-                        'price': record.get('price'),
-                        'average_rating': record.get('average_rating'),
-                        'rating_number': record.get('rating_number'),
-                        'features': record.get('features', []),
-                        'description': record.get('description', []),
-                        'details': record.get('details', {}),
-                        'store': record.get('store', ''),
-                        'bought_together': record.get('bought_together', []),
+                        "parent_asin": parent_asin,
+                        "title": record.get("title", ""),
+                        "main_category": record.get("main_category", ""),
+                        "categories": record.get("categories", []),
+                        "price": record.get("price"),
+                        "average_rating": record.get("average_rating"),
+                        "rating_number": record.get("rating_number"),
+                        "features": record.get("features", []),
+                        "description": record.get("description", []),
+                        "details": record.get("details", {}),
+                        "store": record.get("store", ""),
+                        "bought_together": record.get("bought_together", []),
                     }
             except json.JSONDecodeError:
                 continue
 
     # Aggregate review statistics
     review_stats = {}
-    with gzip.open(reviews_path, 'rt', encoding='utf-8') as f:
+    with gzip.open(reviews_path, "rt", encoding="utf-8") as f:
         for line in f:
             try:
                 record = json.loads(line.strip())
-                parent_asin = record.get('parent_asin')
+                parent_asin = record.get("parent_asin")
                 if not parent_asin:
                     continue
 
-                rating = record.get('rating', 0)
-                verified = record.get('verified_purchase', False)
-                text_len = len(record.get('text', ''))
+                rating = record.get("rating", 0)
+                verified = record.get("verified_purchase", False)
+                text_len = len(record.get("text", ""))
 
                 if parent_asin not in review_stats:
                     review_stats[parent_asin] = {
-                        'review_count': 0,
-                        'rating_sum': 0,
-                        'rating_min': 5,
-                        'rating_max': 1,
-                        'verified_count': 0,
-                        'total_text_length': 0,
-                        'ratings_dist': {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+                        "review_count": 0,
+                        "rating_sum": 0,
+                        "rating_min": 5,
+                        "rating_max": 1,
+                        "verified_count": 0,
+                        "total_text_length": 0,
+                        "ratings_dist": {1: 0, 2: 0, 3: 0, 4: 0, 5: 0},
                     }
 
                 stats = review_stats[parent_asin]
-                stats['review_count'] += 1
-                stats['rating_sum'] += rating
-                stats['rating_min'] = min(stats['rating_min'], rating)
-                stats['rating_max'] = max(stats['rating_max'], rating)
+                stats["review_count"] += 1
+                stats["rating_sum"] += rating
+                stats["rating_min"] = min(stats["rating_min"], rating)
+                stats["rating_max"] = max(stats["rating_max"], rating)
                 if verified:
-                    stats['verified_count'] += 1
-                stats['total_text_length'] += text_len
-                stats['ratings_dist'][rating] = stats['ratings_dist'].get(rating, 0) + 1
+                    stats["verified_count"] += 1
+                stats["total_text_length"] += text_len
+                stats["ratings_dist"][rating] = stats["ratings_dist"].get(rating, 0) + 1
 
             except json.JSONDecodeError:
                 continue
@@ -214,29 +208,35 @@ def create_enrichment_data(reviews_path: Path, meta_path: Path, output_path: Pat
         if stats:
             enriched_record = {
                 **product,
-                'review_count': stats.get('review_count', 0),
-                'avg_rating_calculated': round(stats.get('rating_sum', 0) / stats.get('review_count', 1), 2),
-                'rating_min': stats.get('rating_min', 0),
-                'rating_max': stats.get('rating_max', 0),
-                'verified_purchase_ratio': round(stats.get('verified_count', 0) / stats.get('review_count', 1), 2),
-                'avg_review_length': round(stats.get('total_text_length', 0) / stats.get('review_count', 1), 2),
-                'ratings_distribution': stats.get('ratings_dist', {})
+                "review_count": stats.get("review_count", 0),
+                "avg_rating_calculated": round(
+                    stats.get("rating_sum", 0) / stats.get("review_count", 1), 2
+                ),
+                "rating_min": stats.get("rating_min", 0),
+                "rating_max": stats.get("rating_max", 0),
+                "verified_purchase_ratio": round(
+                    stats.get("verified_count", 0) / stats.get("review_count", 1), 2
+                ),
+                "avg_review_length": round(
+                    stats.get("total_text_length", 0) / stats.get("review_count", 1), 2
+                ),
+                "ratings_distribution": stats.get("ratings_dist", {}),
             }
         else:
             enriched_record = {
                 **product,
-                'review_count': 0,
-                'avg_rating_calculated': None,
-                'rating_min': None,
-                'rating_max': None,
-                'verified_purchase_ratio': 0,
-                'avg_review_length': 0,
-                'ratings_distribution': {}
+                "review_count": 0,
+                "avg_rating_calculated": None,
+                "rating_min": None,
+                "rating_max": None,
+                "verified_purchase_ratio": 0,
+                "avg_review_length": 0,
+                "ratings_distribution": {},
             }
         enriched.append(enriched_record)
 
     # Write as JSON (not JSONL, single array for easier loading)
-    with open(output_path, 'w', encoding='utf-8') as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         json.dump(enriched, f, ensure_ascii=False, indent=2)
 
     print(f"Enrichment data created: {len(enriched)} products -> {output_path}")
@@ -246,12 +246,12 @@ def create_enrichment_data(reviews_path: Path, meta_path: Path, output_path: Pat
 def upload_to_minio(local_path: Path, bucket: str, object_key: str) -> bool:
     """Upload a file to MinIO using boto3."""
     s3 = boto3.client(
-        's3',
+        "s3",
         endpoint_url=MINIO_ENDPOINT,
         aws_access_key_id=MINIO_ACCESS_KEY,
         aws_secret_access_key=MINIO_SECRET_KEY,
-        config=Config(signature_version='s3v4'),
-        region_name=MINIO_REGION
+        config=Config(signature_version="s3v4"),
+        region_name=MINIO_REGION,
     )
 
     try:
@@ -268,12 +268,12 @@ def upload_to_minio(local_path: Path, bucket: str, object_key: str) -> bool:
 def verify_minio_objects():
     """Verify that all expected objects exist in MinIO bronze bucket."""
     s3 = boto3.client(
-        's3',
+        "s3",
         endpoint_url=MINIO_ENDPOINT,
         aws_access_key_id=MINIO_ACCESS_KEY,
         aws_secret_access_key=MINIO_SECRET_KEY,
-        config=Config(signature_version='s3v4'),
-        region_name=MINIO_REGION
+        config=Config(signature_version="s3v4"),
+        region_name=MINIO_REGION,
     )
 
     expected_objects = [REVIEWS_OBJECT, META_OBJECT, ENRICHMENT_OBJECT]
@@ -281,7 +281,7 @@ def verify_minio_objects():
 
     try:
         response = s3.list_objects_v2(Bucket=BRONZE_BUCKET, Prefix="")
-        existing_objects = {obj['Key'] for obj in response.get('Contents', [])}
+        existing_objects = {obj["Key"] for obj in response.get("Contents", [])}
 
         all_ok = True
         for obj in expected_objects:

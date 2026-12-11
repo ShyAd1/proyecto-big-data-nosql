@@ -4,9 +4,8 @@ ETL Pipeline for Amazon Reviews 2023 - Appliances Category
 Reads from MinIO Bronze, processes with PySpark, writes to Silver/Gold zones and MongoDB.
 """
 
-import os
 import sys
-import hashlib
+from pathlib import Path
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
     col, year, month, dayofmonth, to_timestamp, from_unixtime,
@@ -19,20 +18,13 @@ from pyspark.sql.types import (
     IntegerType, BooleanType, ArrayType, MapType, TimestampType
 )
 
-
-# Configuration
-MINIO_ENDPOINT = "http://minio:9000"
-MINIO_ACCESS_KEY = "minioadmin"
-MINIO_SECRET_KEY = "minioadmin123"
-MINIO_REGION = "us-east-1"
-
-BRONZE_BUCKET = "bronze"
-SILVER_BUCKET = "silver"
-GOLD_BUCKET = "gold"
-
-MONGO_URI = "mongodb://mongo1:27017,mongo2:27017,mongo3:27017/bigdata_amazon.appliances_analytics?replicaSet=rs0"
-MONGO_DATABASE = "bigdata_amazon"
-MONGO_COLLECTION = "appliances_analytics"
+# Add src to path for shared config
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from config import (
+    MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY, MINIO_REGION,
+    BRONZE_BUCKET, SILVER_BUCKET, GOLD_BUCKET,
+    MONGO_URI, MONGO_DATABASE, MONGO_COLLECTION
+)
 
 
 def create_spark_session() -> SparkSession:

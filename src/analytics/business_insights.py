@@ -15,6 +15,7 @@ import seaborn as sns
 import pandas as pd
 import numpy as np
 from datetime import datetime
+from pathlib import Path
 
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
@@ -32,13 +33,10 @@ from pyspark.ml.classification import LogisticRegression
 from pyspark.ml.evaluation import MulticlassClassificationEvaluator
 from pyspark.ml import Pipeline
 
+# Add src to path for shared config
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from config import MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY, SILVER_BUCKET, GOLD_BUCKET
 
-# Configuration
-MINIO_ENDPOINT = "http://minio:9000"
-MINIO_ACCESS_KEY = "minioadmin"
-MINIO_SECRET_KEY = "minioadmin123"
-SILVER_BUCKET = "silver"
-GOLD_BUCKET = "gold"
 RESULTS_DIR = "/app/docs/results"
 
 
