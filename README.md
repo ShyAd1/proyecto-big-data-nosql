@@ -151,77 +151,107 @@ _Hallazgo de la agregación:_ Las reseñas verificadas de **1 estrella** acumula
 
 ### Prerrequisitos
 
-- **Docker Desktop** con al menos 4 GB de RAM asignados y terminal **Git Bash** (Windows) o Unix.
+- **Docker Desktop** con al menos 4 GB de RAM asignados.
 - Puertos disponibles: `9000`, `9001`, `8080`, `8081`, `27017`, `27018`, `27019`.
 
-### ⚠️ Compatibilidad Multiplataforma (Windows / Linux / macOS)
+### Compatibilidad Multiplataforma (Windows / Linux / macOS)
 
-Todos los scripts Python incluyen **autodetección de entorno** (Docker vs Host) mediante `os.path.exists("/.dockerenv")` y respetan las variables de entorno `MINIO_ENDPOINT` y `MONGO_URI`. Esto garantiza que el mismo código funcione sin cambios:
+Todos los scripts Python incluyen **autodetección de entorno** (Docker vs. Host) mediante `os.path.exists("/.dockerenv")` y respetan las variables de entorno `MINIO_ENDPOINT` y `MONGO_URI`:
 
-| Entorno | MinIO Endpoint | MongoDB URI |
-|---------|----------------|-------------|
-| **Docker** (contenedores) | `http://minio:9000` | `mongodb://mongo1:27017,mongo2:27017,mongo3:27017/...` |
+| Entorno                        | MinIO Endpoint          | MongoDB URI                                                     |
+| :----------------------------- | :---------------------- | :-------------------------------------------------------------- |
+| **Docker** (contenedores)      | `http://minio:9000`     | `mongodb://mongo1:27017,mongo2:27017,mongo3:27017/...`          |
 | **Host** (Windows/Linux/macOS) | `http://localhost:9000` | `mongodb://localhost:27017,localhost:27018,localhost:27019/...` |
 
-**Windows PowerShell** — Usa comandos directamente:
+### Ejecución Completa Paso a Paso
+
+#### En Windows PowerShell
+
 ```powershell
-docker compose up -d
-./init-cluster.sh
-docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
-docker exec spark-master python3 /app/src/ingest/ingest.py
-docker exec spark-master python3 /app/src/etl/etl.py
-docker exec spark-master python3 /app/governance/data_quality_checks.py
-docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
-docker exec spark-master python3 /app/src/analytics/business_insights.py
-```
-
-**Windows Git Bash / MINGW64** — Requiere `MSYS_NO_PATHCONV=1` para evitar conversión de rutas:
-```bash
-export MSYS_NO_PATHCONV=1
-docker compose up -d
-./init-cluster.sh
-docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
-docker exec spark-master python3 /app/src/ingest/ingest.py
-docker exec spark-master python3 /app/src/etl/etl.py
-docker exec spark-master python3 /app/governance/data_quality_checks.py
-docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
-docker exec spark-master python3 /app/src/analytics/business_insights.py
-```
-
-**Linux / macOS** — Igual que Git Bash sin `MSYS_NO_PATHCONV=1`:
-```bash
-docker compose up -d
-./init-cluster.sh
-docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
-docker exec spark-master python3 /app/src/ingest/ingest.py
-docker exec spark-master python3 /app/src/etl/etl.py
-docker exec spark-master python3 /app/governance/data_quality_checks.py
-docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
-docker exec spark-master python3 /app/src/analytics/business_insights.py
-```
-
-### Ejecución Completa Paso a Paso (Resumen)
-
-```bash
 # 1. Clonar repositorio y levantar infraestructura
-git clone https://github.com/ShyAd1/proyecto-big-data-nosql.git
+git clone [https://github.com/ShyAd1/proyecto-big-data-nosql.git](https://github.com/ShyAd1/proyecto-big-data-nosql.git)
 cd proyecto-big-data-nosql
 docker compose up -d
-./init-cluster.sh
+bash init-cluster.sh
 
 # 2. Ingesta desde UCSD McAuley Lab (con caché local SHA-256 en data/downloads/)
 docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
 docker exec spark-master python3 /app/src/ingest/ingest.py
 
 # 3. ETL Distribuido en PySpark (Bronze -> Silver Parquet + Gold Parquet + MongoDB)
-docker exec spark-master python3 /app/src/etl/etl.py
+docker exec spark-master /opt/spark/bin/spark-submit `
+  --conf spark.jars.ivy=/tmp/.ivy2 `
+  --packages org.apache.hadoop:hadoop-aws:3.3.4,org.mongodb.spark:mongo-spark-connector_2.12:10.3.0 `
+  /app/src/etl/etl.py
 
 # 4. Auditoría de Calidad de Datos (18 checks)
-docker exec spark-master python3 /app/governance/data_quality_checks.py
+docker exec spark-master /opt/spark/bin/spark-submit `
+  --conf spark.jars.ivy=/tmp/.ivy2 `
+  --packages org.apache.hadoop:hadoop-aws:3.3.4 `
+  /app/governance/data_quality_checks.py
 
 # 5. Analítica Descriptiva y MLlib (generación de métricas y gráficas)
 docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
-docker exec spark-master python3 /app/src/analytics/business_insights.py
+docker exec spark-master /opt/spark/bin/spark-submit `
+  --driver-memory 4g `
+  --executor-memory 4g `
+  --conf spark.driver.maxResultSize=2g `
+  --conf spark.jars.ivy=/tmp/.ivy2 `
+  --packages org.apache.hadoop:hadoop-aws:3.3.4 `
+  /app/src/analytics/business_insights.py
+```
+
+#### En Linux / macOS / Windows Git Bash (MINGW64)
+
+# En Windows Git Bash, evita que MSYS2 traduzca rutas POSIX (/app/...)
+
+```powershell
+export MSYS_NO_PATHCONV=1
+```
+
+# 1. Levantar infraestructura e inicializar Replica Set rs0 + buckets MinIO
+
+```powershell
+docker compose up -d
+./init-cluster.sh
+```
+
+# 2. Ingesta
+
+```powershell
+docker exec spark-master pip install -q -r /app/src/ingest/requirements.txt
+docker exec spark-master python3 /app/src/ingest/ingest.py
+```
+
+# 3. ETL Distribuido en PySpark
+
+```powershell
+docker exec spark-master /opt/spark/bin/spark-submit \
+  --conf spark.jars.ivy=/tmp/.ivy2 \
+  --packages org.apache.hadoop:hadoop-aws:3.3.4,org.mongodb.spark:mongo-spark-connector_2.12:10.3.0 \
+  /app/src/etl/etl.py
+```
+
+# 4. Auditoría de Calidad de Datos
+
+```powershell
+docker exec spark-master /opt/spark/bin/spark-submit \
+  --conf spark.jars.ivy=/tmp/.ivy2 \
+  --packages org.apache.hadoop:hadoop-aws:3.3.4 \
+  /app/governance/data_quality_checks.py
+```
+
+# 5. Analítica Descriptiva y MLlib
+
+```powershell
+docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
+docker exec spark-master /opt/spark/bin/spark-submit `
+  --driver-memory 4g `
+  --executor-memory 4g `
+  --conf spark.driver.maxResultSize=2g `
+  --conf spark.jars.ivy=/tmp/.ivy2 `
+  --packages org.apache.hadoop:hadoop-aws:3.3.4 `
+  /app/src/analytics/business_insights.py
 ```
 
 ### Servicios Web Disponibles Durante la Ejecución

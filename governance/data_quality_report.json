@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-12-11T18:23:16.191680",
+  "summary": {
+    "total_checks": 18,
+    "passed": 16,
+    "failed": 0,
+    "warnings": 2,
+    "skipped": 0
+  },
+  "details": {
+    "silver_completeness": {
+      "parent_asin": {
+        "null_count": 0,
+        "total": 2105948,
+        "pct": 0.0,
+        "status": "PASS"
+      },
+      "user_id_hash": {
+        "null_count": 0,
+        "total": 2105948,
+        "pct": 0.0,
+        "status": "PASS"
+      },
+      "rating": {
+        "null_count": 0,
+        "total": 2105948,
+        "pct": 0.0,
+        "status": "PASS"
+      },
+      "review_date": {
+        "null_count": 0,
+        "total": 2105948,
+        "pct": 0.0,
+        "status": "PASS"
+      },
+      "year": {
+        "null_count": 0,
+        "total": 2105948,
+        "pct": 0.0,
+        "status": "PASS"
+      }
+    },
+    "silver_validity": {
+      "rating_range": {
+        "invalid_count": 0,
+        "total": 2105948,
+        "status": "PASS"
+      },
+      "year_range": {
+        "invalid_count": 0,
+        "total": 2105948,
+        "status": "PASS"
+      },
+      "price_non_negative": {
+        "invalid_count": 0,
+        "total": 2105948,
+        "status": "PASS"
+      },
+      "verified_purchase_boolean": {
+        "invalid_count": 0,
+        "total": 2105948,
+        "status": "PASS"
+      },
+      "text_length": {
+        "long_count": 0,
+        "total": 2105948,
+        "status": "PASS"
+      }
+    },
+    "silver_uniqueness": {
+      "business_key_unique": {
+        "total": 2105948,
+        "unique": 2105948,
+        "duplicates": 0,
+        "status": "PASS"
+      },
+      "distinct_products": {
+        "distinct_count": 94319,
+        "total_rows": 2105948
+      }
+    },
+    "silver_consistency": {
+      "date_year_consistency": {
+        "inconsistent": 0,
+        "total": 2105948,
+        "status": "PASS"
+      },
+      "product_title_present": {
+        "missing": 15,
+        "total_with_asin": 2105948,
+        "status": "WARN"
+      }
+    },
+    "gold_layer": {
+      "product_analytics": {
+        "rows": 94319,
+        "null_keys": 0,
+        "status": "PASS"
+      },
+      "yearly_trends": {
+        "rows": 23,
+        "null_keys": 0,
+        "status": "PASS"
+      },
+      "category_analytics": {
+        "rows": 31,
+        "null_keys": 1,
+        "status": "WARN"
+      },
+      "rating_distribution": {
+        "rows": 5,
+        "null_keys": 0,
+        "status": "PASS"
+      },
+      "top_products": {
+        "rows": 100,
+        "null_keys": 0,
+        "status": "PASS"
+      }
+    }
+  }
+}
