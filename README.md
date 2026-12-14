@@ -55,7 +55,7 @@
 | **Base de Datos NoSQL**       | MongoDB 7.0 Replica Set (`rs0`) | Almacena **2,105,948 documentos BSON** enriquecidos (`bigdata_amazon.appliances_analytics`) garantizando consistencia fuerte (**CP**) y recuperación automática (_failover_).         |
 | **Gobierno y Calidad**        | Python + PySpark                | Evalúa 18 reglas automatizadas (completitud, validez, unicidad y consistencia) y documenta el diccionario de datos y linaje columna a columna.                                        |
 | **Orquestación**              | Docker Compose + Bash           | Despliega los servicios en una red puente aislada (`bigdata-net`) e inicializa el clúster mediante `init-cluster.sh`.                                                                 |
-| **Consultas MongoDB**         | Python + PyMongo                | Recrea índices post-ETL, ejecuta 3 queries de verificación (count, find con explain/IXSCAN, aggregation pipeline) y persiste resultados en `docs/results/mongo_queries_results.json`. |
+| **Consultas MongoDB**         | Python + PyMongo                | Recrea índices post-ETL, ejecuta 3 queries de verificación (count, find con explain/IXSCAN, aggregation pipeline) y persiste resultados en `documentos_proyecto/results/mongo_queries_results.json`. |
 
 ---
 
@@ -114,19 +114,19 @@ _Hallazgo de la agregación:_ Las reseñas verificadas de **1 estrella** acumula
 2. **Crecimiento Histórico Sostenido (`341,000+` reseñas en 2021):** Expansión superior a 20× entre 2012 y 2021 con una calificación promedio estabilizada entre `4.2` y `4.3` estrellas durante la última década.
 3. **Diferenciación por Tipo de Artículo (`23,354` productos únicos):** Las refacciones y accesorios específicos (filtros, interruptores, perillas) dominan el Top 10 (~5.0 estrellas), mientras que lavadoras y refrigeradores completos concentran las quejas en el Bottom 10.
 
-### Evidencia Gráfica (`docs/results/`)
+### Evidencia Gráfica (`documentos_proyecto/results/`)
 
 #### 1. Distribución Global de Calificaciones (1–5 Estrellas)
 
-![Distribución de Calificaciones](docs/results/rating_distribution.png)
+![Distribución de Calificaciones](documentos_proyecto/results/rating_distribution.png)
 
 #### 2. Comparativa Top 10 vs. Bottom 10 Productos (Mínimo 20 Reseñas)
 
-![Top y Bottom Productos](docs/results/top_bottom_products.png)
+![Top y Bottom Productos](documentos_proyecto/results/top_bottom_products.png)
 
 #### 3. Evolución Histórica Anual de Reseñas y Calificación Media (2000–2023)
 
-![Tendencias Anuales](docs/results/yearly_trends.png)
+![Tendencias Anuales](documentos_proyecto/results/yearly_trends.png)
 
 ### Limitaciones Metodológicas y Decisiones Sustentadas
 
@@ -134,7 +134,7 @@ _Hallazgo de la agregación:_ Las reseñas verificadas de **1 estrella** acumula
 - **Limitación 2 (Corte Temporal 2023):** El dataset público de UCSD cubre parcialmente el año 2023, explicando el descenso aparente en la última barra anual.
 - **Decisión de Negocio:** Priorizar auditorías de control de calidad sobre líneas de electrodomésticos mayores del Bottom 10 y reforzar el inventario de refacciones de alta rotación.
 
-> _Nota:_ El pipeline analítico completo (`business_insights.py`) genera además 4 visualizaciones complementarias de NLP, anomalías y agrupamiento K-Means (`negative_keywords.png`, `review_length_by_rating.png`, `temporal_anomalies.png` y `product_clusters.png`) almacenadas directamente en `docs/results/`. El script `mongo_queries.py` genera `docs/results/mongo_queries_results.json` con los resultados de las 3 consultas de verificación ejecutadas sobre MongoDB.
+> _Nota:_ El pipeline analítico completo (`business_insights.py`) genera además 4 visualizaciones complementarias de NLP, anomalías y agrupamiento K-Means (`negative_keywords.png`, `review_length_by_rating.png`, `temporal_anomalies.png` y `product_clusters.png`) almacenadas directamente en `documentos_proyecto/results/`. El script `mongo_queries.py` genera `documentos_proyecto/results/mongo_queries_results.json` con los resultados de las 3 consultas de verificación ejecutadas sobre MongoDB.
 
 ---
 
@@ -298,7 +298,7 @@ proyecto_big_data/
 ├── docker-compose.yml                        # Orquestación de MinIO, Spark y MongoDB (3 nodos)
 ├── init-cluster.sh                           # Inicialización de Replica Set rs0 y buckets S3
 ├── README.md                                 # Documentación ejecutiva y guía reproducible
-├── docs/
+├── documentos_proyecto/
 │   ├── INVESTIGACION_NOSQL_DOCUMENTAL.docx   # Investigación documental NoSQL (5–8 págs. + referencias)
 │   ├── PRESENTACION_PROYECTO_BIGDATA.pptx    # Presentación documental de 8 diapositivas
 │   ├── INFORME_TECNICO.md                    # Bitácora técnica detallada y salidas reales

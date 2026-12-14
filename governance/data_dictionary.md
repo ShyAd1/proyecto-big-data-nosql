@@ -1,177 +1,177 @@
-# Data Dictionary - Amazon Reviews 2023 (Appliances Category)
+# Diccionario de Datos - Amazon Reviews 2023 (Categoría Appliances)
 
-## Overview
-This document describes the schema, data types, origins, and descriptions for all fields across the Bronze, Silver, and Gold layers of the Amazon Reviews 2023 Appliances data pipeline.
+## Resumen
+Este documento describe el esquema, tipos de datos, orígenes y descripciones para todos los campos a través de las capas Bronze, Silver y Gold del pipeline de datos Amazon Reviews 2023 Appliances.
 
-**Source**: UCSD McAuley Lab - Amazon Reviews 2023 Dataset
-**Category**: Appliances
-**Last Updated**: 2024
-
----
-
-## Bronze Layer (Raw Data)
-
-### Reviews Dataset (`bronze/reviews/Appliances.jsonl.gz`)
-
-| Field | Type | Origin | Description |
-|-------|------|--------|-------------|
-| `rating` | double | Source JSON | User rating (1-5 stars) |
-| `title` | string | Source JSON | Review title/headline |
-| `text` | string | Source JSON | Full review text body |
-| `asin` | string | Source JSON | Child ASIN (specific product variant) |
-| `parent_asin` | string | Source JSON | Parent ASIN (product family identifier) |
-| `user_id` | string | Source JSON | Original user identifier (PII) |
-| `timestamp` | long | Source JSON | Unix timestamp in milliseconds |
-| `helpful_vote` | long | Source JSON | Number of helpful votes received |
-| `verified_purchase` | boolean | Source JSON | Whether purchase was verified by Amazon |
-
-### Metadata Dataset (`bronze/meta/meta_Appliances.jsonl.gz`)
-
-| Field | Type | Origin | Description |
-|-------|------|--------|-------------|
-| `main_category` | string | Source JSON | Top-level category (e.g., "Appliances") |
-| `title` | string | Source JSON | Product title |
-| `average_rating` | double | Source JSON | Average rating across all reviews |
-| `rating_number` | long | Source JSON | Total number of ratings |
-| `features` | array<string> | Source JSON | Product features/bullet points |
-| `description` | array<string> | Source JSON | Product description paragraphs |
-| `price` | double | Source JSON | Product price in USD |
-| `store` | string | Source JSON | Store/brand name |
-| `categories` | array<string> | Source JSON | Category hierarchy path |
-| `details` | map<string,string> | Source JSON | Additional product specifications |
-| `parent_asin` | string | Source JSON | Parent ASIN (join key) |
-| `bought_together` | array<string> | Source JSON | Frequently bought together ASINs |
-
-### Enrichment Dataset (`bronze/enrichment/enriched_products.json`)
-
-| Field | Type | Origin | Description |
-|-------|------|--------|-------------|
-| `parent_asin` | string | Derived (meta) | Product family identifier |
-| `title` | string | Source JSON | Product title |
-| `main_category` | string | Source JSON | Top-level category |
-| `categories` | array<string> | Source JSON | Category hierarchy |
-| `price` | double | Source JSON | Product price |
-| `average_rating` | double | Source JSON | Metadata average rating |
-| `rating_number` | long | Source JSON | Metadata rating count |
-| `features` | array<string> | Source JSON | Product features |
-| `description` | array<string> | Source JSON | Product description |
-| `details` | map<string,string> | Source JSON | Product specifications |
-| `store` | string | Source JSON | Store/brand |
-| `bought_together` | array<string> | Source JSON | Co-purchase ASINs |
-| `review_count` | long | Derived (reviews) | Total reviews for this product |
-| `avg_rating_calculated` | double | Derived (reviews) | Calculated average from reviews |
-| `rating_min` | double | Derived (reviews) | Minimum rating |
-| `rating_max` | double | Derived (reviews) | Maximum rating |
-| `verified_purchase_ratio` | double | Derived (reviews) | Ratio of verified purchases |
-| `avg_review_length` | double | Derived (reviews) | Average review text length |
-| `ratings_distribution` | map<string,long> | Derived (reviews) | Count per rating value (1-5) |
+**Fuente**: UCSD McAuley Lab - Amazon Reviews 2023 Dataset
+**Categoría**: Appliances
+**Última Actualización**: 2024
 
 ---
 
-## Silver Layer (Cleaned & Joined)
+## Capa Bronze (Datos Crudos)
 
-**Location**: `s3a://silver/appliances_reviews/` (partitioned by `year`, `rating`)
-**Format**: Apache Parquet
+### Dataset de Reseñas (`bronze/reviews/Appliances.jsonl.gz`)
 
-| Field | Type | Origin | Transformation | Description |
+| Campo | Tipo | Origen | Descripción |
+|-------|------|--------|-------------|
+| `rating` | double | JSON fuente | Calificación del usuario (1-5 estrellas) |
+| `title` | string | JSON fuente | Título/encabezado de la reseña |
+| `text` | string | JSON fuente | Cuerpo completo del texto de la reseña |
+| `asin` | string | JSON fuente | ASIN hijo (variante específica del producto) |
+| `parent_asin` | string | JSON fuente | ASIN padre (identificador de familia de productos) |
+| `user_id` | string | JSON fuente | Identificador de usuario original (PII) |
+| `timestamp` | long | JSON fuente | Timestamp Unix en milisegundos |
+| `helpful_vote` | long | JSON fuente | Número de votos útiles recibidos |
+| `verified_purchase` | boolean | JSON fuente | Si la compra fue verificada por Amazon |
+
+### Dataset de Metadatos (`bronze/meta/meta_Appliances.jsonl.gz`)
+
+| Campo | Tipo | Origen | Descripción |
+|-------|------|--------|-------------|
+| `main_category` | string | JSON fuente | Categoría de nivel superior (ej. "Appliances") |
+| `title` | string | JSON fuente | Título del producto |
+| `average_rating` | double | JSON fuente | Calificación promedio entre todas las reseñas |
+| `rating_number` | long | JSON fuente | Número total de calificaciones |
+| `features` | array<string> | JSON fuente | Características/puntos clave del producto |
+| `description` | array<string> | JSON fuente | Párrafos de descripción del producto |
+| `price` | double | JSON fuente | Precio del producto en USD |
+| `store` | string | JSON fuente | Nombre de la tienda/marca |
+| `categories` | array<string> | JSON fuente | Jerarquía de ruta de categorías |
+| `details` | map<string,string> | JSON fuente | Especificaciones adicionales del producto |
+| `parent_asin` | string | JSON fuente | ASIN padre (clave de unión) |
+| `bought_together` | array<string> | JSON fuente | ASINs comprados frecuentemente juntos |
+
+### Dataset de Enriquecimiento (`bronze/enrichment/enriched_products.json`)
+
+| Campo | Tipo | Origen | Descripción |
+|-------|------|--------|-------------|
+| `parent_asin` | string | Derivado (meta) | Identificador de familia de productos |
+| `title` | string | JSON fuente | Título del producto |
+| `main_category` | string | JSON fuente | Categoría de nivel superior |
+| `categories` | array<string> | JSON fuente | Jerarquía de categorías |
+| `price` | double | JSON fuente | Precio del producto |
+| `average_rating` | double | JSON fuente | Calificación promedio de metadatos |
+| `rating_number` | long | JSON fuente | Conteo de calificaciones de metadatos |
+| `features` | array<string> | JSON fuente | Características del producto |
+| `description` | array<string> | JSON fuente | Descripción del producto |
+| `details` | map<string,string> | JSON fuente | Especificaciones del producto |
+| `store` | string | JSON fuente | Tienda/marca |
+| `bought_together` | array<string> | JSON fuente | ASINs de co-compra |
+| `review_count` | long | Derivado (reseñas) | Total de reseñas para este producto |
+| `avg_rating_calculated` | double | Derivado (reseñas) | Promedio calculado desde reseñas |
+| `rating_min` | double | Derivado (reseñas) | Calificación mínima |
+| `rating_max` | double | Derivado (reseñas) | Calificación máxima |
+| `verified_purchase_ratio` | double | Derivado (reseñas) | Proporción de compras verificadas |
+| `avg_review_length` | double | Derivado (reseñas) | Longitud promedio del texto de reseña |
+| `ratings_distribution` | map<string,long> | Derivado (reseñas) | Conteo por valor de calificación (1-5) |
+
+---
+
+## Capa Silver (Limpia y Unida)
+
+**Ubicación**: `s3a://silver/appliances_reviews/` (particionada por `year`, `rating`)
+**Formato**: Apache Parquet
+
+| Campo | Tipo | Origen | Transformación | Descripción |
 |-------|------|--------|----------------|-------------|
-| `parent_asin` | string | Both | Join key | Product family identifier |
-| `product_title` | string | Meta | Cleaned (trim, normalize whitespace) | Product title |
-| `main_category` | string | Meta | Pass-through | Top-level category |
-| `categories` | array<string> | Meta | Pass-through | Category hierarchy |
-| `price` | double | Meta | Validated >= 0 | Product price |
-| `product_avg_rating` | double | Meta | Renamed from average_rating | Metadata average rating |
-| `product_rating_count` | long | Meta | Renamed from rating_number | Metadata rating count |
-| `features` | array<string> | Meta | Pass-through | Product features |
-| `description` | array<string> | Meta | Pass-through | Product description |
-| `store` | string | Meta | Pass-through | Store/brand |
-| `asin` | string | Reviews | Pass-through | Child ASIN |
-| `user_id_hash` | string | Reviews | SHA-256(user_id) | Anonymized user identifier |
-| `rating` | double | Reviews | Validated [1,5] | User rating |
-| `title_clean` | string | Reviews | Cleaned (trim, normalize whitespace) | Review title |
-| `text_clean` | string | Reviews | Cleaned (trim, normalize whitespace) | Review text |
-| `timestamp` | long | Reviews | Pass-through | Original Unix timestamp (ms) |
-| `helpful_vote` | long | Reviews | Default 0 if null | Helpful votes |
-| `verified_purchase` | boolean | Reviews | Default false if null | Verified purchase flag |
-| `review_date` | timestamp | Reviews | from_unixtime(timestamp/1000) | Parsed review datetime |
-| `year` | int | Reviews | year(review_date) | Partition column |
-| `month` | int | Reviews | month(review_date) | Review month |
-| `day` | int | Reviews | dayofmonth(review_date) | Review day |
+| `parent_asin` | string | Ambos | Clave de unión | Identificador de familia de productos |
+| `product_title` | string | Meta | Limpiado (trim, normalizar espacios) | Título del producto |
+| `main_category` | string | Meta | Pass-through | Categoría de nivel superior |
+| `categories` | array<string> | Meta | Pass-through | Jerarquía de categorías |
+| `price` | double | Meta | Validado >= 0 | Precio del producto |
+| `product_avg_rating` | double | Meta | Renombrado de average_rating | Calificación promedio de metadatos |
+| `product_rating_count` | long | Meta | Renombrado de rating_number | Conteo de calificaciones de metadatos |
+| `features` | array<string> | Meta | Pass-through | Características del producto |
+| `description` | array<string> | Meta | Pass-through | Descripción del producto |
+| `store` | string | Meta | Pass-through | Tienda/marca |
+| `asin` | string | Reseñas | Pass-through | ASIN hijo |
+| `user_id_hash` | string | Reseñas | SHA-256(user_id) | Identificador de usuario anonimizado |
+| `rating` | double | Reseñas | Validado [1,5] | Calificación del usuario |
+| `title_clean` | string | Reseñas | Limpiado (trim, normalizar espacios) | Título de la reseña |
+| `text_clean` | string | Reseñas | Limpiado (trim, normalizar espacios) | Texto de la reseña |
+| `timestamp` | long | Reseñas | Pass-through | Timestamp Unix original (ms) |
+| `helpful_vote` | long | Reseñas | Default 0 si null | Votos útiles |
+| `verified_purchase` | boolean | Reseñas | Default false si null | Bandera de compra verificada |
+| `review_date` | timestamp | Reseñas | from_unixtime(timestamp/1000) | Fecha/hora parseada de la reseña |
+| `year` | int | Reseñas | year(review_date) | Columna de partición |
+| `month` | int | Reseñas | month(review_date) | Mes de la reseña |
+| `day` | int | Reseñas | dayofmonth(review_date) | Día de la reseña |
 
-### Data Quality Rules Applied (Silver)
-1. **Completeness**: No nulls in `parent_asin`, `user_id_hash`, `rating`, `review_date`
-2. **Validity**: `rating` ∈ [1,5], `year` ∈ [1990,2030], `price` ≥ 0
-3. **Uniqueness**: Unique on (`user_id_hash`, `parent_asin`, `timestamp`)
-4. **Consistency**: `year(review_date)` == `year` column
-5. **Referential Integrity**: All `parent_asin` have matching metadata (left join preserves all reviews)
-6. **Anonymization**: `user_id` → `user_id_hash` via SHA-256 (original PII dropped)
-
----
-
-## Gold Layer (Analytical Aggregations)
-
-### 1. Product Analytics (`gold/product_analytics/`)
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `parent_asin` | string | Product identifier |
-| `product_title` | string | Product title |
-| `main_category` | string | Category |
-| `price` | double | Product price |
-| `total_reviews` | long | Total review count |
-| `avg_rating` | double | Average rating (calculated) |
-| `min_rating` | double | Minimum rating |
-| `max_rating` | double | Maximum rating |
-| `rating_stddev` | double | Rating standard deviation |
-| `avg_helpful_votes` | double | Average helpful votes |
-| `verified_purchases` | long | Count of verified purchases |
-| `verified_purchase_ratio` | double | Verified/total ratio |
-| `avg_review_length` | double | Average review text length |
-| `review_years` | array<int> | Years with reviews |
-
-### 2. Yearly Trends (`gold/yearly_trends/`)
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `year` | int | Year |
-| `total_reviews` | long | Total reviews in year |
-| `avg_rating` | double | Average rating in year |
-| `products_reviewed` | long | Distinct products reviewed |
-| `verified_purchases` | long | Verified purchases in year |
-
-### 3. Category Analytics (`gold/category_analytics/`)
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `main_category` | string | Category name |
-| `total_reviews` | long | Total reviews |
-| `avg_rating` | double | Average rating |
-| `unique_products` | long | Distinct products |
-| `avg_price` | double | Average product price |
-
-### 4. Rating Distribution (`gold/rating_distribution/`)
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `rating` | double | Rating value (1-5) |
-| `count` | long | Number of reviews |
-
-### 5. Top Products (`gold/top_products/`)
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `parent_asin` | string | Product identifier |
-| `product_title` | string | Product title |
-| `main_category` | string | Category |
-| `price` | double | Product price |
-| `review_count` | long | Number of reviews (≥10) |
-| `avg_rating` | double | Average rating |
+### Reglas de Calidad de Datos Aplicadas (Silver)
+1. **Completitud**: Sin nulos en `parent_asin`, `user_id_hash`, `rating`, `review_date`
+2. **Validez**: `rating` ∈ [1,5], `year` ∈ [1990,2030], `price` ≥ 0
+3. **Unicidad**: Único en (`user_id_hash`, `parent_asin`, `timestamp`)
+4. **Consistencia**: `year(review_date)` == columna `year`
+5. **Integridad Referencial**: Todos los `parent_asin` tienen metadatos coincidentes (left join preserva todas las reseñas)
+6. **Anonimización**: `user_id` → `user_id_hash` vía SHA-256 (PII original eliminado)
 
 ---
 
-## MongoDB Collection: `bigdata_amazon.appliances_analytics`
+## Capa Gold (Agregaciones Analíticas)
 
-**Document Structure** (one document per review with embedded product info):
+### 1. Analítica de Productos (`gold/product_analytics/`)
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `parent_asin` | string | Identificador de producto |
+| `product_title` | string | Título del producto |
+| `main_category` | string | Categoría |
+| `price` | double | Precio del producto |
+| `total_reviews` | long | Conteo total de reseñas |
+| `avg_rating` | double | Calificación promedio (calculada) |
+| `min_rating` | double | Calificación mínima |
+| `max_rating` | double | Calificación máxima |
+| `rating_stddev` | double | Desviación estándar de la calificación |
+| `avg_helpful_votes` | double | Promedio de votos útiles |
+| `verified_purchases` | long | Conteo de compras verificadas |
+| `verified_purchase_ratio` | double | Proporción verificado/total |
+| `avg_review_length` | double | Longitud promedio del texto de reseña |
+| `review_years` | array<int> | Años con reseñas |
+
+### 2. Tendencias Anuales (`gold/yearly_trends/`)
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `year` | int | Año |
+| `total_reviews` | long | Total de reseñas en el año |
+| `avg_rating` | double | Calificación promedio en el año |
+| `products_reviewed` | long | Productos distintos reseñados |
+| `verified_purchases` | long | Compras verificadas en el año |
+
+### 3. Analítica por Categoría (`gold/category_analytics/`)
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `main_category` | string | Nombre de la categoría |
+| `total_reviews` | long | Total de reseñas |
+| `avg_rating` | double | Calificación promedio |
+| `unique_products` | long | Productos distintos |
+| `avg_price` | double | Precio promedio del producto |
+
+### 4. Distribución de Calificaciones (`gold/rating_distribution/`)
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `rating` | double | Valor de calificación (1-5) |
+| `count` | long | Número de reseñas |
+
+### 5. Top Productos (`gold/top_products/`)
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `parent_asin` | string | Identificador de producto |
+| `product_title` | string | Título del producto |
+| `main_category` | string | Categoría |
+| `price` | double | Precio del producto |
+| `review_count` | long | Número de reseñas (≥10) |
+| `avg_rating` | double | Calificación promedio |
+
+---
+
+## Colección MongoDB: `bigdata_amazon.appliances_analytics`
+
+**Estructura del Documento** (un documento por reseña con info de producto embebida):
 
 ```json
 {
@@ -200,65 +200,65 @@ This document describes the schema, data types, origins, and descriptions for al
 }
 ```
 
-**Indexes**:
-- `parent_asin` (single field)
-- `year` (single field)
-- `rating` (single field)
+**Índices**:
+- `parent_asin` (campo único)
+- `year` (campo único)
+- `rating` (campo único)
 
 ---
 
-## Data Lineage Summary
+## Resumen de Linaje de Datos
 
 ```
-Source (UCSD McAuley Lab)
+Fuente (UCSD McAuley Lab)
     │
     ▼
 ┌─────────────────────────────────────┐
-│  INGESTION (src/ingest/ingest.py)   │
-│  - Download JSONL.GZ                │
-│  - SHA-256 cache verification       │
-│  - Create enrichment dataset        │
-│  - Upload to MinIO Bronze           │
+│  INGESTA (src/ingest/ingest.py)     │
+│  - Descarga JSONL.GZ                │
+│  - Verificación SHA-256 en caché    │
+│  - Creación dataset enriquecimiento │
+│  - Subida a MinIO Bronze            │
 └─────────────────────────────────────┘
     │
     ▼
 ┌─────────────────────────────────────┐
 │  ETL (src/etl/etl.py)               │
-│  - Read Bronze (Spark)              │
-│  - Clean & validate                 │
-│  - Join reviews + metadata          │
-│  - Anonymize user_id (SHA-256)      │
-│  - Write Silver (partitioned)       │
-│  - Create Gold aggregations         │
-│  - Write MongoDB                    │
+│  - Lectura Bronze (Spark)           │
+│  - Limpieza y validación            │
+│  - Unión reseñas + metadatos        │
+│  - Anonimización user_id (SHA-256)  │
+│  - Escritura Silver (particionado)  │
+│  - Creación agregaciones Gold       │
+│  - Escritura MongoDB                │
 └─────────────────────────────────────┘
     │
     ▼
 ┌─────────────────────────────────────┐
-│  GOVERNANCE (governance/*.py)       │
-│  - Data quality checks              │
-│  - Generate quality report          │
-│  - Document lineage & security      │
+│  GOBIERNO (governance/*.py)         │
+│  - Controles calidad de datos       │
+│  - Generar reporte calidad          │
+│  - Documentar linaje y seguridad    │
 └─────────────────────────────────────┘
     │
     ▼
 ┌─────────────────────────────────────┐
-│  ANALYTICS (src/analytics/*.py)     │
-│  - Business insights (PySpark SQL)  │
-│  - MLlib clustering/sentiment       │
-│  - Generate visualizations          │
+│  ANALÍTICA (src/analytics/*.py)     │
+│  - Insights de negocio (PySpark SQL)│
+│  - Clustering/sentimiento MLlib     │
+│  - Generar visualizaciones          │
 └─────────────────────────────────────┘
 ```
 
 ---
 
-## Security & Privacy
+## Seguridad y Privacidad
 
-| Aspect | Implementation |
+| Aspecto | Implementación |
 |--------|----------------|
-| **PII Handling** | `user_id` hashed with SHA-256 at Silver layer; original dropped |
-| **Data at Rest** | MinIO: Access keys; MongoDB: Replica Set auth (configurable) |
-| **Data in Transit** | Docker network isolation; no external exposure by default |
-| **Access Control** | RBAC via application layer (not implemented at storage layer) |
-| **Audit Trail** | Data quality reports + Spark event logs |
-| **Retention** | Bronze: Immutable raw; Silver/Gold: Rebuildable from Bronze |
+| **Manejo PII** | `user_id` hasheado con SHA-256 en capa Silver; original eliminado |
+| **Datos en Reposo** | MinIO: Claves de acceso; MongoDB: Auth Replica Set (configurable) |
+| **Datos en Tránsito** | Aislamiento red Docker; sin exposición externa por defecto |
+| **Control de Acceso** | RBAC vía capa aplicación (no implementado en capa almacenamiento) |
+| **Pista de Auditoría** | Reportes calidad datos + logs eventos Spark |
+| **Retención** | Bronze: Crudo inmutable; Silver/Gold: Reconstruible desde Bronze |

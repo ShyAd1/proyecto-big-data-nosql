@@ -1,182 +1,182 @@
-# Data Lineage & Security Documentation
+# Documentación de Linaje y Seguridad de Datos
 
-## 1. Data Lineage (End-to-End Traceability)
+## 1. Linaje de Datos (Trazabilidad End-to-End)
 
-### 1.1 Lineage Overview
+### 1.1 Visión General del Linaje
 
-The Amazon Reviews 2023 Appliances pipeline implements comprehensive data lineage tracking from source to consumption, enabling full traceability of any data point back to its origin.
+El pipeline de Amazon Reviews 2023 Appliances implementa seguimiento completo de linaje de datos desde la fuente hasta el consumo, permitiendo trazabilidad total de cualquier punto de dato hasta su origen.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                         COMPLETE DATA LINEAGE GRAPH                             │
+│                         GRÁFICO COMPLETO DE LINAJE DE DATOS                     │
 └─────────────────────────────────────────────────────────────────────────────────┘
 
 ┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│   SOURCE     │────▶│  INGESTION   │────▶│   BRONZE     │────▶│    ETL       │
+│   FUENTE     │────▶│  INGESTA     │────▶│   BRONZE     │────▶│    ETL       │
 │  (UCSD       │     │  (ingest.py) │     │  (MinIO)     │     │  (etl.py)    │
 │   McAuley)   │     │              │     │              │     │              │
 └──────────────┘     └──────────────┘     └──────────────┘     └──────┬───────┘
                                                                        │
                     ┌──────────────┐     ┌──────────────┐             │
-                    │  GOVERNANCE  │◀───│   SILVER     │◀────────────┘
+                    │  GOBIERNO    │◀───│   SILVER     │◀────────────┘
                     │  (dq_checks) │     │  (Parquet)   │
                     └──────┬───────┘     └──────────────┘
                            │
           ┌────────────────┼────────────────┐
           ▼                ▼                ▼
-    ┌──────────┐    ┌──────────┐    ┌──────────┐
-    │   GOLD   │    │  MONGO   │    │ANALYTICS │
-    │ (Parquet)│    │  (NoSQL) │    │ (ML/SQL) │
-    └──────────┘    └──────────┘    └──────────┘
+      ┌──────────┐    ┌──────────┐    ┌──────────┐
+      │   GOLD   │    │  MONGO   │    │ANALÍTICA │
+      │ (Parquet)│    │  (NoSQL) │    │ (ML/SQL) │
+      └──────────┘    └──────────┘    └──────────┘
 ```
 
-### 1.2 Detailed Transformation Lineage
+### 1.2 Linaje de Transformación Detallado
 
-#### Stage 1: Source → Bronze (Ingestion)
-| Transformation | Input | Output | Tool | Checksum |
-|----------------|-------|--------|------|----------|
-| Download & verify | HTTPS (UCSD) | Local `.jsonl.gz` | `ingest.py` | SHA-256 cached |
-| Create enrichment | Reviews + Meta | `enriched_products.json` | `ingest.py` | Computed |
-| Upload to MinIO | 3 local files | `s3://bronze/...` | `boto3` | Verified via list |
+#### Etapa 1: Fuente → Bronze (Ingesta)
+| Transformación | Entrada | Salida | Herramienta | Checksum |
+|----------------|---------|--------|-------------|----------|
+| Descarga y verificación | HTTPS (UCSD) | Local `.jsonl.gz` | `ingest.py` | SHA-256 en caché |
+| Crear enriquecimiento | Reseñas + Meta | `enriched_products.json` | `ingest.py` | Calculado |
+| Subida a MinIO | 3 archivos locales | `s3://bronze/...` | `boto3` | Verificado via list |
 
-**Bronze Objects**:
-- `s3://bronze/reviews/Appliances.jsonl.gz` (raw reviews)
-- `s3://bronze/meta/meta_Appliances.jsonl.gz` (raw metadata)
-- `s3://bronze/enrichment/enriched_products.json` (pre-computed aggregates)
+**Objetos Bronze**:
+- `s3://bronze/reviews/Appliances.jsonl.gz` (reseñas crudas)
+- `s3://bronze/meta/meta_Appliances.jsonl.gz` (metadatos crudos)
+- `s3://bronze/enrichment/enriched_products.json` (agregados pre-calculados)
 
-#### Stage 2: Bronze → Silver (ETL Cleaning & Join)
-| Transformation | Logic | Output Partitioning |
-|----------------|-------|---------------------|
-| Schema enforcement | Explicit StructType | - |
-| Null filtering | Drop null `parent_asin`, `user_id`, `rating` | - |
-| Deduplication | `dropDuplicates(["user_id", "parent_asin", "timestamp"])` | - |
-| Rating validation | Filter `rating BETWEEN 1 AND 5` | - |
-| Timestamp parsing | `from_unixtime(timestamp/1000)` → `review_date` | - |
-| Date extraction | `year()`, `month()`, `dayofmonth()` | Partition by `year`, `rating` |
-| PII anonymization | `sha2(user_id, 256)` → `user_id_hash`, drop `user_id` | - |
-| Text normalization | `trim(regexp_replace(text, '\s+', ' '))` | - |
-| Left join | Reviews ⟕ Meta on `parent_asin` | - |
+#### Etapa 2: Bronze → Silver (Limpieza y Unión ETL)
+| Transformación | Lógica | Particionamiento Salida |
+|----------------|--------|------------------------|
+| Enforcement de esquema | StructType explícito | - |
+| Filtrado nulos | Eliminar null `parent_asin`, `user_id`, `rating` | - |
+| Deduplicación | `dropDuplicates(["user_id", "parent_asin", "timestamp"])` | - |
+| Validación rating | Filtrar `rating BETWEEN 1 AND 5` | - |
+| Parseo timestamp | `from_unixtime(timestamp/1000)` → `review_date` | - |
+| Extracción fecha | `year()`, `month()`, `dayofmonth()` | Particionar por `year`, `rating` |
+| Anonimización PII | `sha2(user_id, 256)` → `user_id_hash`, eliminar `user_id` | - |
+| Normalización texto | `trim(regexp_replace(text, '\s+', ' '))` | - |
+| Left join | Reseñas ⟕ Meta en `parent_asin` | - |
 
-**Silver Location**: `s3a://silver/appliances_reviews/year=*/rating=*/`
+**Ubicación Silver**: `s3a://silver/appliances_reviews/year=*/rating=*/`
 
-#### Stage 3: Silver → Gold (Analytical Aggregations)
-| Gold Table | Source | Aggregation Logic |
-|------------|--------|-------------------|
-| `product_analytics` | Silver | GroupBy `parent_asin` + stats |
-| `yearly_trends` | Silver | GroupBy `year` + stats |
-| `category_analytics` | Silver | GroupBy `main_category` + stats |
+#### Etapa 3: Silver → Gold (Agregaciones Analíticas)
+| Tabla Gold | Fuente | Lógica de Agregación |
+|------------|--------|---------------------|
+| `product_analytics` | Silver | GroupBy `parent_asin` + estadísticas |
+| `yearly_trends` | Silver | GroupBy `year` + estadísticas |
+| `category_analytics` | Silver | GroupBy `main_category` + estadísticas |
 | `rating_distribution` | Silver | GroupBy `rating` + count |
-| `top_products` | Silver | GroupBy `parent_asin`, filter `count>=10`, top 100 |
+| `top_products` | Silver | GroupBy `parent_asin`, filtrar `count>=10`, top 100 |
 
-#### Stage 4: Silver → MongoDB (NoSQL Load)
-| Transformation | Logic |
-|----------------|-------|
-| Document projection | Select all Silver columns |
-| Write mode | Overwrite (full refresh) |
-| Collection | `bigdata_amazon.appliances_analytics` |
-| Indexes | `parent_asin`, `year`, `rating` |
+#### Etapa 4: Silver → MongoDB (Carga NoSQL)
+| Transformación | Lógica |
+|----------------|--------|
+| Proyección documento | Seleccionar todas las columnas Silver |
+| Modo escritura | Overwrite (refresh completo) |
+| Colección | `bigdata_amazon.appliances_analytics` |
+| Índices | `parent_asin`, `year`, `rating` |
 
-### 1.3 Column-Level Lineage Example
+### 1.3 Ejemplo Linaje a Nivel Columna
 
-Tracking `avg_rating` in `gold/product_analytics` back to source:
+Rastreo de `avg_rating` en `gold/product_analytics` hasta la fuente:
 
 ```
 gold/product_analytics.avg_rating
     │
-    ▼ (avg("rating") aggregation)
+    ▼ (agregación avg("rating"))
 silver.appliances_reviews.rating
     │
-    ▼ (validated, cleaned)
+    ▼ (validado, limpiado)
 bronze/reviews/Appliances.jsonl.gz.rating
     │
-    ▼ (downloaded from)
+    ▼ (descargado desde)
 HTTPS://mcauleylab.ucsd.edu/.../Appliances.jsonl.gz
     │
-    ▼ (original source)
+    ▼ (fuente original)
 UCSD McAuley Lab - Amazon Reviews 2023
 ```
 
-### 1.4 Lineage Metadata Capture
+### 1.4 Captura de Metadatos de Linaje
 
-Each pipeline stage captures metadata for auditability:
+Cada etapa del pipeline captura metadatos para auditoría:
 
-| Metadata | Captured At | Stored In |
-|----------|-------------|-----------|
-| Source URL & download timestamp | Ingestion | `data/downloads/cache_manifest.json` |
-| SHA-256 of source files | Ingestion | `cache_manifest.json` |
-| Record counts per stage | ETL (Spark) | Spark UI / Logs |
-| Data quality check results | Governance | `gold/governance/data_quality_report.json` |
-| Gold table row counts | ETL | Gold Parquet metadata |
-| MongoDB document count | ETL | MongoDB collection stats |
-| Spark job IDs & timestamps | ETL | Spark History Server |
+| Metadato | Capturado En | Almacenado En |
+|----------|--------------|---------------|
+| URL fuente y timestamp descarga | Ingesta | `data/downloads/cache_manifest.json` |
+| SHA-256 archivos fuente | Ingesta | `cache_manifest.json` |
+| Conteos registros por etapa | ETL (Spark) | Spark UI / Logs |
+| Resultados checks calidad datos | Gobierno | `gold/governance/data_quality_report.json` |
+| Conteos filas tablas Gold | ETL | Metadatos Parquet Gold |
+| Conteos documentos MongoDB | ETL | Stats colección MongoDB |
+| Job IDs y timestamps Spark | ETL | Spark History Server |
 
 ---
 
-## 2. Security Architecture
+## 2. Arquitectura de Seguridad
 
-### 2.1 Threat Model
+### 2.1 Modelo de Amenazas
 
-| Asset | Threat | Mitigation |
-|-------|--------|------------|
-| Raw data (Bronze) | Unauthorized read | MinIO credentials, network isolation |
-| PII (user_id) | Exposure | SHA-256 hashing at Silver, original dropped |
-| Processed data (Silver/Gold) | Tampering | Immutable Parquet, overwrite-only pipelines |
-| MongoDB | Unauthorized access | Replica Set, internal network only |
-| Spark jobs | Code injection | Fixed jar versions, no dynamic code |
-| Network | Sniffing | Docker bridge network, no host exposure |
+| Activo | Amenaza | Mitigación |
+|--------|---------|------------|
+| Datos crudos (Bronze) | Lectura no autorizada | Credenciales MinIO, aislamiento red |
+| PII (user_id) | Exposición | Hash SHA-256 en Silver, original eliminado |
+| Datos procesados (Silver/Gold) | Manipulación | Parquet inmutable, pipelines overwrite-only |
+| MongoDB | Acceso no autorizado | Replica Set, solo red interna |
+| Jobs Spark | Inyección código | Versiones jar fijas, sin código dinámico |
+| Red | Escucha | Red bridge Docker, sin exposición host |
 
-### 2.2 Data Classification
+### 2.2 Clasificación de Datos
 
-| Layer | Classification | Retention | Encryption |
-|-------|----------------|-----------|------------|
-| Bronze (raw) | Public (source is public) | Immutable, permanent | At rest: MinIO config |
-| Silver (cleaned) | Internal (anonymized) | Rebuildable from Bronze | At rest: MinIO config |
-| Gold (analytics) | Internal | Rebuildable from Silver | At rest: MinIO config |
-| MongoDB | Internal (anonymized) | Rebuildable from Silver | TLS configurable |
+| Capa | Clasificación | Retención | Cifrado |
+|------|----------------|-----------|---------|
+| Bronze (crudo) | Público (fuente pública) | Inmutable, permanente | En reposo: config MinIO |
+| Silver (limpio) | Interno (anonimizado) | Reconstruible desde Bronze | En reposo: config MinIO |
+| Gold (analítica) | Interno | Reconstruible desde Silver | En reposo: config MinIO |
+| MongoDB | Interno (anonimizado) | Reconstruible desde Silver | TLS configurable |
 
-### 2.3 PII Handling - Anonymization Details
+### 2.3 Manejo PII - Detalles Anonimización
 
-**Original PII Field**: `user_id` (string, e.g., "A2XAMPLE123")
+**Campo PII Original**: `user_id` (string, ej. "A2XAMPLE123")
 
-**Transformation** (in `etl.py`):
+**Transformación** (en `etl.py`):
 ```python
-# SHA-256 hash with no salt (deterministic for analytics)
+# Hash SHA-256 sin salt (determinístico para analítica)
 user_id_hash = sha2(col("user_id"), 256)
 
-# Original column dropped immediately
+# Columna original eliminada inmediatamente
 reviews_clean = reviews_clean.drop("user_id")
 ```
 
-**Properties**:
-- ✅ Irreversible (cryptographic hash)
-- ✅ Deterministic (same user → same hash, enables user-level analytics)
-- ✅ No salt (simpler, but vulnerable to rainbow tables if hash leaked)
-- ✅ Original `user_id` never persists beyond Silver transformation
+**Propiedades**:
+- ✅ Irreversible (hash criptográfico)
+- ✅ Determinístico (mismo usuario → mismo hash, permite analítica a nivel usuario)
+- ✅ Sin salt (más simple, pero vulnerable a rainbow tables si hash filtrado)
+- ✅ `user_id` original nunca persiste más allá de transformación Silver
 
-**Risk Assessment**: Low. Source dataset is public research data; user_ids are already pseudonymized by Amazon. Additional hashing provides defense-in-depth.
+**Evaluación Riesgo**: Bajo. Dataset fuente es datos públicos de investigación; user_ids ya seudonimizados por Amazon. Hash adicional provee defense-in-depth.
 
-### 2.4 Access Control (RBAC Design)
+### 2.4 Control de Acceso (Diseño RBAC)
 
-While the current deployment uses shared credentials for simplicity, the architecture supports RBAC:
+Aunque el despliegue actual usa credenciales compartidas por simplicidad, la arquitectura soporta RBAC:
 
-| Role | Bronze | Silver | Gold | MongoDB | Spark UI |
-|------|--------|--------|------|---------|----------|
+| Rol | Bronze | Silver | Gold | MongoDB | Spark UI |
+|-----|--------|--------|------|---------|----------|
 | Data Engineer | R/W | R/W | R/W | R/W | Admin |
-| Data Analyst | R | R | R | R | View |
-| Data Scientist | R | R | R | R | View |
-| Auditor | R | R | R | R | View |
-| Pipeline (automated) | W | W | W | W | - |
+| Data Analyst | R | R | R | R | Ver |
+| Data Scientist | R | R | R | R | Ver |
+| Auditor | R | R | R | R | Ver |
+| Pipeline (automatizado) | W | W | W | W | - |
 
-**Implementation Path** (future):
-1. MinIO: IAM policies per bucket/prefix
-2. MongoDB: Built-in roles (readWrite, read, dbAdmin)
+**Ruta Implementación** (futuro):
+1. MinIO: Políticas IAM por bucket/prefijo
+2. MongoDB: Roles integrados (readWrite, read, dbAdmin)
 3. Spark: Kubernetes RBAC / YARN queue ACLs
 
-### 2.5 Network Security
+### 2.5 Seguridad de Red
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    DOCKER NETWORK: bigdata-net              │
+│                    RED DOCKER: bigdata-net                  │
 │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐        │
 │  │  MinIO  │  │ MongoDB │  │ Spark   │  │ Spark   │        │
 │  │  :9000  │  │  :27017 │  │ Master  │  │ Worker  │        │
@@ -185,7 +185,7 @@ While the current deployment uses shared credentials for simplicity, the archite
 │       └────────────┴────────────┴────────────┘              │
 │                        │                                     │
 │              ┌─────────┴─────────┐                           │
-│              │   Host Ports      │                           │
+│              │   Puertos Host    │                           │
 │              │ 9000,9001,27017,  │                           │
 │              │ 27018,27019,8080, │                           │
 │              │ 8081              │                           │
@@ -193,119 +193,119 @@ While the current deployment uses shared credentials for simplicity, the archite
 └─────────────────────────────────────────────────────────────┘
 ```
 
-- All inter-service communication on `bigdata-net` bridge network
-- Only explicitly mapped ports exposed to host
-- No external internet access required after image pull
-- MinIO console (9001) and Spark UIs (8080, 8081) for monitoring only
+- Toda comunicación entre servicios en red bridge `bigdata-net`
+- Solo puertos explícitamente mapeados expuestos a host
+- Sin acceso internet externo requerido tras pull imágenes
+- Consola MinIO (9001) y Spark UIs (8080, 8081) solo para monitoreo
 
-### 2.6 Secrets Management
+### 2.6 Gestión de Secretos
 
-| Secret | Current | Production Recommendation |
-|--------|---------|---------------------------|
-| MinIO root credentials | `docker-compose.yml` | Docker secrets / HashiCorp Vault |
-| MongoDB credentials | None (local dev) | MongoDB auth + Docker secrets |
-| Spark AWS credentials | `docker-compose.yml` | IAM roles / AWS Secrets Manager |
+| Secreto | Actual | Recomendación Producción |
+|---------|--------|--------------------------|
+| Credenciales root MinIO | `docker-compose.yml` | Docker secrets / HashiCorp Vault |
+| Credenciales MongoDB | Ninguna (dev local) | MongoDB auth + Docker secrets |
+| Credenciales AWS Spark | `docker-compose.yml` | IAM roles / AWS Secrets Manager |
 
-**Current State**: Development configuration with hardcoded credentials for simplicity.
-**Production Path**: Externalize all secrets; rotate regularly.
-
----
-
-## 3. Compliance & Audit
-
-### 3.1 Audit Trail Capabilities
-
-| Question | Answer |
-|----------|--------|
-| Who accessed what data? | Spark event logs + MongoDB audit logs (if enabled) |
-| When was data transformed? | Pipeline timestamps in quality reports |
-| What transformations applied? | Version-controlled ETL code (`src/etl/etl.py`) |
-| Can we reproduce results? | Yes - Bronze is immutable, Silver/Gold rebuildable |
-| Data quality at each stage? | `governance/data_quality_report.json` |
-
-### 3.2 GDPR/Privacy Considerations
-
-| Requirement | Status |
-|-------------|--------|
-| Right to erasure | Supported - rebuild pipeline excluding user |
-| Data minimization | ✅ Only required fields retained |
-| Purpose limitation | ✅ Analytics only |
-| Storage limitation | ✅ Bronze immutable, derived layers rebuildable |
-| Integrity & confidentiality | ✅ Hashing, network isolation |
-| Accountability | ✅ Lineage docs, quality reports |
-
-### 3.3 Incident Response
-
-| Scenario | Detection | Response |
-|----------|-----------|----------|
-| Data corruption in Silver | Quality check FAIL | Re-run ETL from Bronze |
-| MongoDB primary failure | Healthcheck / rs.status() | Auto failover (Replica Set) |
-| MinIO unavailable | Healthcheck | Restart container, check volume |
-| PII leak detected | Audit log review | Rotate hashes, rebuild Silver |
+**Estado Actual**: Configuración desarrollo con credenciales hardcodeadas por simplicidad.
+**Ruta Producción**: Externalizar todos los secretos; rotar regularmente.
 
 ---
 
-## 4. Operational Procedures
+## 3. Cumplimiento y Auditoría
 
-### 4.1 Lineage Verification Checklist
+### 3.1 Capacidades Pista Auditoría
 
-Run after each pipeline execution:
+| Pregunta | Respuesta |
+|----------|-----------|
+| ¿Quién accedió a qué datos? | Logs eventos Spark + logs auditoría MongoDB (si habilitado) |
+| ¿Cuándo se transformaron datos? | Timestamps pipeline en reportes calidad |
+| ¿Qué transformaciones aplicadas? | Código ETL versionado (`src/etl/etl.py`) |
+| ¿Podemos reproducir resultados? | Sí - Bronze inmutable, Silver/Gold reconstruibles |
+| ¿Calidad datos en cada etapa? | `governance/data_quality_report.json` |
+
+### 3.2 Consideraciones GDPR/Privacidad
+
+| Requisito | Estado |
+|-----------|--------|
+| Derecho al olvido | Soportado - reconstruir pipeline excluyendo usuario |
+| Minimización datos | ✅ Solo campos requeridos retenidos |
+| Limitación propósito | ✅ Solo analítica |
+| Limitación almacenamiento | ✅ Bronze inmutable, capas derivadas reconstruibles |
+| Integridad y confidencialidad | ✅ Hashing, aislamiento red |
+| Responsabilidad proactiva | ✅ Docs linaje, reportes calidad |
+
+### 3.3 Respuesta a Incidentes
+
+| Escenario | Detección | Respuesta |
+|-----------|-----------|-----------|
+| Corrupción datos Silver | Check calidad FAIL | Re-ejecutar ETL desde Bronze |
+| Fallo primario MongoDB | Healthcheck / rs.status() | Failover automático (Replica Set) |
+| MinIO no disponible | Healthcheck | Reiniciar container, verificar volumen |
+| Fuga PII detectada | Revisión logs auditoría | Rotar hashes, reconstruir Silver |
+
+---
+
+## 4. Procedimientos Operacionales
+
+### 4.1 Checklist Verificación Linaje
+
+Ejecutar tras cada ejecución del pipeline:
 
 ```bash
-# 1. Verify Bronze objects exist
+# 1. Verificar objetos Bronze existen
 aws s3 ls s3://bronze/ --endpoint-url http://localhost:9000
 
-# 2. Verify Silver partitions
+# 2. Verificar particiones Silver
 aws s3 ls s3://silver/appliances_reviews/ --recursive --endpoint-url http://localhost:9000
 
-# 3. Verify Gold tables
+# 3. Verificar tablas Gold
 aws s3 ls s3://gold/ --recursive --endpoint-url http://localhost:9000
 
-# 4. Check MongoDB count
+# 4. Verificar conteo MongoDB
 docker exec mongo1 mongosh --eval 'db.appliances_analytics.countDocuments()' bigdata_amazon
 
-# 5. Run quality checks
+# 5. Ejecutar checks calidad
 docker exec spark-master python /app/governance/data_quality_checks.py
 
-# 6. Verify report
+# 6. Verificar reporte
 cat governance/data_quality_report.json
 ```
 
-### 4.2 Security Hardening Checklist (Production)
+### 4.2 Checklist Endurecimiento Seguridad (Producción)
 
-- [ ] Enable MinIO TLS (certificates)
-- [ ] Enable MongoDB authentication + TLS
-- [ ] Configure Spark SSL for RPC/UI
-- [ ] Implement secrets management (Vault/Sealed Secrets)
-- [ ] Enable MongoDB audit logging
-- [ ] Network policies (Kubernetes) / firewall rules
-- [ ] Regular credential rotation
-- [ ] Vulnerability scanning for base images
-- [ ] Backup strategy for Bronze (immutable) + MongoDB
+- [ ] Habilitar TLS MinIO (certificados)
+- [ ] Habilitar autenticación MongoDB + TLS
+- [ ] Configurar Spark SSL para RPC/UI
+- [ ] Implementar gestión secretos (Vault/Sealed Secrets)
+- [ ] Habilitar auditoría MongoDB
+- [ ] Políticas red (Kubernetes) / reglas firewall
+- [ ] Rotación regular credenciales
+- [ ] Escaneo vulnerabilidades imágenes base
+- [ ] Estrategia backup Bronze (inmutable) + MongoDB
 
 ---
 
-## 5. Appendix: Lineage Query Examples
+## 5. Apéndice: Ejemplos Consultas Linaje
 
-### 5.1 Find all downstream tables for a Bronze object
+### 5.1 Encontrar todas tablas downstream para un objeto Bronze
 ```sql
 -- Conceptual: Bronze reviews → Silver → {product_analytics, yearly_trends, ...}
--- Implemented via metadata tracking in quality reports
+-- Implementado via tracking metadatos en reportes calidad
 ```
 
-### 5.2 Trace a Gold metric to source record
+### 5.2 Rastrear métrica Gold a registro fuente
 ```python
-# Given: gold/product_analytics row for parent_asin=B0001
-# Trace:
+# Dado: fila gold/product_analytics para parent_asin=B0001
+# Rastreo:
 # 1. Silver: SELECT * FROM silver WHERE parent_asin='B0001'
 # 2. Bronze: zcat bronze/reviews/Appliances.jsonl.gz | grep B0001
-# 3. Source: Original UCSD JSONL line
+# 3. Fuente: Línea JSONL original UCSD
 ```
 
-### 5.3 Verify anonymization completeness
+### 5.3 Verificar completitud anonimización
 ```sql
--- Check no original user_id in Silver/Gold/MongoDB
-SELECT COUNT(*) FROM silver WHERE user_id IS NOT NULL;  -- Should be 0
-SELECT COUNT(*) FROM gold.product_analytics WHERE user_id IS NOT NULL;  -- Should be 0
-db.appliances_analytics.find({user_id: {$exists: true}}).count()  -- Should be 0
+-- Verificar ningún user_id original en Silver/Gold/MongoDB
+SELECT COUNT(*) FROM silver WHERE user_id IS NOT NULL;  -- Debe ser 0
+SELECT COUNT(*) FROM gold.product_analytics WHERE user_id IS NOT NULL;  -- Debe ser 0
+db.appliances_analytics.find({user_id: {$exists: true}}).count()  -- Debe ser 0
 ```

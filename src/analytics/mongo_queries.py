@@ -2,7 +2,7 @@
 """
 MongoDB NoSQL Queries for Amazon Reviews 2023 - Appliances
 Recreates indexes after ETL overwrite, executes 3 analytical queries with explain(),
-and saves results to docs/results/mongo_queries_results.json
+and saves results to documentos_proyecto/results/mongo_queries_results.json
 """
 
 import sys
@@ -181,7 +181,7 @@ def run_query_3_aggregation_pipeline(collection):
 
 def save_results(all_results):
     """Save all query results to JSON file."""
-    output_dir = Path(__file__).resolve().parents[2] / "docs" / "results"
+    output_dir = Path(__file__).resolve().parents[2] / "documentos_proyecto" / "results"
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / "mongo_queries_results.json"
 

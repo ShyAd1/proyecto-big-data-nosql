@@ -21,3 +21,7 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# Scripts de generación de entregables (no versionar)
+generar_entregables_finales.py
+**/generar_entregables_finales.py

@@ -184,7 +184,7 @@ Features escaladas: `review_count, avg_rating, rating_stddev, avg_review_length,
 - Cluster 2: Volumen medio, rating bajo, textos cortos
 - Cluster 3: Premium, price alto, reviews largas, alto verified
 
-**Outputs**: `docs/results/*.png` (7 gráficos), `analytics_results.json`, `product_cluster_assignments.csv`
+**Outputs**: `documentos_proyecto/results/*.png` (7 gráficos), `analytics_results.json`, `product_cluster_assignments.csv`
 
 ---
 
@@ -342,7 +342,7 @@ Skipped:      0
 
 **Reporte guardado en**: `gold/governance/data_quality_report.json`
 
-### 8.4 Analítica de Negocio - Outputs Generados (`docs/results/`)
+### 8.4 Analítica de Negocio - Outputs Generados (`documentos_proyecto/results/`)
 | Archivo | Descripción | Tamaño |
 |---------|-------------|--------|
 | `yearly_trends.png` | Reviews/año + rating medio (barras + línea) | 72.6 KB |
@@ -405,7 +405,7 @@ docker exec spark-master python /app/src/etl/etl.py
 # 4. Gobierno (quality checks)
 docker exec spark-master python /app/governance/data_quality_checks.py
 
-# 5. Analítica (resultados en docs/results/)
+# 5. Analítica (resultados en documentos_proyecto/results/)
 docker exec spark-master pip install -r /app/src/analytics/requirements.txt
 docker exec spark-master python /app/src/analytics/business_insights.py
 

@@ -2,7 +2,7 @@
 """
 Business Insights & Analytics for Amazon Reviews 2023 - Appliances
 Uses PySpark SQL and MLlib for descriptive analytics, NLP, and anomaly detection.
-Generates visualizations and metrics in docs/results/
+Generates visualizations and metrics in documentos_proyecto/results/
 """
 
 import os
@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from config import MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY, SILVER_BUCKET, GOLD_BUCKET
 
 # Use relative path with auto-detection for Docker/Host
-RESULTS_DIR = str(Path(__file__).resolve().parents[2] / "docs" / "results")
+RESULTS_DIR = str(Path(__file__).resolve().parents[2] / "documentos_proyecto" / "results")
 
 
 def create_spark_session():
