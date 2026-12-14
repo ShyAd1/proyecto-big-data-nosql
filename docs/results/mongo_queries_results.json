@@ -1,0 +1,134 @@
+{
+  "timestamp": "2026-12-14T03:53:23.752472",
+  "database": "bigdata_amazon",
+  "collection": "appliances_analytics",
+  "queries": {
+    "query_1_count": {
+      "query": "count_documents({})",
+      "result": 2105948,
+      "timestamp": "2026-12-14T03:53:26.135636"
+    },
+    "query_2_filtered_explain": {
+      "query": "find with filter {year: 2021, rating: 5, verified_purchase: true}",
+      "filter": {
+        "year": 2021,
+        "rating": 5.0,
+        "verified_purchase": true
+      },
+      "projection": {
+        "parent_asin": 1,
+        "product_title": 1,
+        "rating": 1,
+        "helpful_vote": 1,
+        "_id": 0
+      },
+      "limit": 5,
+      "explain": {
+        "executionStats": {
+          "executionTimeMillis": 9,
+          "totalDocsExamined": 5,
+          "totalKeysExamined": 5,
+          "stage": "LIMIT",
+          "usesIndex": false
+        }
+      },
+      "sampleResults": [
+        {
+          "parent_asin": "B0000AXQSQ",
+          "product_title": "Westland Sales PI-24 Drain-A-Way Pan –24”x24-3/4”, White",
+          "rating": 5.0,
+          "helpful_vote": 0
+        },
+        {
+          "parent_asin": "B0000AXQSQ",
+          "product_title": "Westland Sales PI-24 Drain-A-Way Pan –24”x24-3/4”, White",
+          "rating": 5.0,
+          "helpful_vote": 0
+        },
+        {
+          "parent_asin": "B0000AXQSQ",
+          "product_title": "Westland Sales PI-24 Drain-A-Way Pan –24”x24-3/4”, White",
+          "rating": 5.0,
+          "helpful_vote": 0
+        },
+        {
+          "parent_asin": "B0000AXQSQ",
+          "product_title": "Westland Sales PI-24 Drain-A-Way Pan –24”x24-3/4”, White",
+          "rating": 5.0,
+          "helpful_vote": 0
+        },
+        {
+          "parent_asin": "B0000CF4DJ",
+          "product_title": "Harold Coffee Tools Filter Separator",
+          "rating": 5.0,
+          "helpful_vote": 0
+        }
+      ],
+      "timestamp": "2026-12-14T03:53:26.147384"
+    },
+    "query_3_aggregation": {
+      "query": "aggregate([$match, $group, $sort])",
+      "pipeline": [
+        {
+          "$match": {
+            "verified_purchase": true
+          }
+        },
+        {
+          "$group": {
+            "_id": "$rating",
+            "total_resenas": {
+              "$sum": 1
+            },
+            "promedio_votos_utiles": {
+              "$avg": "$helpful_vote"
+            },
+            "longitud_promedio_texto": {
+              "$avg": {
+                "$strLenCP": "$text_clean"
+              }
+            }
+          }
+        },
+        {
+          "$sort": {
+            "_id": -1
+          }
+        }
+      ],
+      "results": [
+        {
+          "_id": 5.0,
+          "total_resenas": 1427556,
+          "promedio_votos_utiles": 0.6704311424560577,
+          "longitud_promedio_texto": 131.86399412702548
+        },
+        {
+          "_id": 4.0,
+          "total_resenas": 195698,
+          "promedio_votos_utiles": 1.05839610011344,
+          "longitud_promedio_texto": 203.64558145714315
+        },
+        {
+          "_id": 3.0,
+          "total_resenas": 97181,
+          "promedio_votos_utiles": 1.03067472036715,
+          "longitud_promedio_texto": 233.26278799353784
+        },
+        {
+          "_id": 2.0,
+          "total_resenas": 73181,
+          "promedio_votos_utiles": 0.9935912326970116,
+          "longitud_promedio_texto": 242.84925048851477
+        },
+        {
+          "_id": 1.0,
+          "total_resenas": 224788,
+          "promedio_votos_utiles": 1.571204868587291,
+          "longitud_promedio_texto": 208.02372012740895
+        }
+      ],
+      "timestamp": "2026-12-14T03:53:31.338268"
+    }
+  }
+}

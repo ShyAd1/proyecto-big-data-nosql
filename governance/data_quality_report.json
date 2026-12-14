@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-11T18:23:16.191680",
+  "timestamp": "2026-12-14T04:21:00.656030",
   "summary": {
     "total_checks": 18,
     "passed": 16,
@@ -118,5 +118,11 @@
         "status": "PASS"
       }
     }
+  },
+  "pre_cleaning_profile": {
+    "bronze_raw_records": null,
+    "silver_cleaned_records": 2105948,
+    "final_target": 2105948,
+    "matches_target": true
   }
 }

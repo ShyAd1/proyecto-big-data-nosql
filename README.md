@@ -2,6 +2,12 @@
 
 **Pipeline Distribuido de Big Data**: Ingesta Reproducible → Lakehouse Medallion (MinIO) → ETL & MLlib (PySpark 3.5) → Persistencia Documental (MongoDB Replica Set `rs0`) → Gobierno y Auditoría de Datos.
 
+**Integrantes del Equipo:**
+
+- Kitzia María Araujo Pérez
+- Adair Hernández Valdivia
+- Luis Axel Zarate Lozano
+
 ---
 
 ## 1. Problema Analítico y Preguntas de Investigación
@@ -17,7 +23,7 @@
 
 ### Justificación Big Data (Volumen, Variedad y Velocidad)
 
-- **Volumen (Escala):** **2,105,948 reseñas** depuradas y **94,319 productos únicos** (~516.6 MB de ingesta cruda en zona `bronze`, organizados en **762 particiones** columnares Parquet en `silver`).
+- **Volumen (Escala):** **2,105,948 reseñas** depuradas y **23,354 productos únicos** (~516.6 MB de ingesta cruda en zona `bronze`, organizados en **762 particiones** columnares Parquet en `silver`).
 - **Variedad (Esquema Polimórfico):** Integración de texto no estructurado (`title`, `text`), arreglos y metadatos anidados en JSON (`features`, `categories`, `details`), valores numéricos y marcas temporales.
 - **Velocidad (Ingesta en Flujo y Particionamiento):** Lectura _streaming_ directa sobre archivos comprimidos `.jsonl.gz` mediante `gzip.open` con verificación criptográfica SHA-256 y procesamiento distribuido en memoria con Apache Spark.
 
@@ -37,18 +43,19 @@
                     └──────────────┘    └──────────────┘    └──────────────┘           │
                                                                                        ▼
                     ┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐
-                    │ Entregables  │◀───│ Analítica ML │◀───│ MongoDB rs0  │◀───│              │
-                    │ (Docx/Pptx)  │    │ (SQL/KMeans) │    │ (2.1M docs)  │    │              │
+                    │ Entregables  │◀───│ Analítica ML │◀───│ MongoDB rs0  │◀───│  mongo_qry   │
+                    │ (Docx/Pptx)  │    │ (SQL/KMeans) │    │ (2.1M docs)  │    │ (pymongo)    │
                     └──────────────┘    └──────────────┘    └──────────────┘    └──────────────┘
 ```
 
-| Capa / Servicio               | Tecnología Implementada         | Responsabilidad en el Ecosistema                                                                                                                                                   |
-| :---------------------------- | :------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Almacenamiento Lakehouse**  | MinIO (S3-Compatible)           | Separa las zonas `bronze` (datos crudos inmutables), `silver` (datos limpios particionados por `year` y `rating`) y `gold` (agregados analíticos) mediante volúmenes persistentes. |
-| **Procesamiento Distribuido** | Apache Spark 3.5 (PySpark)      | Ejecuta depuración, _left join_ distribuido, anonimización SHA-256 de `user_id`, auditoría de calidad y modelos de analítica/MLlib.                                                |
-| **Base de Datos NoSQL**       | MongoDB 7.0 Replica Set (`rs0`) | Almacena **2,105,948 documentos BSON** enriquecidos (`bigdata_amazon.appliances_analytics`) garantizando consistencia fuerte (**CP**) y recuperación automática (_failover_).        |
-| **Gobierno y Calidad**        | Python + PySpark                | Evalúa 18 reglas automatizadas (completitud, validez, unicidad y consistencia) y documenta el diccionario de datos y linaje columna a columna.                                     |
-| **Orquestación**              | Docker Compose + Bash           | Despliega los servicios en una red puente aislada (`bigdata-net`) e inicializa el clúster mediante `init-cluster.sh`.                                                              |
+| Capa / Servicio               | Tecnología Implementada         | Responsabilidad en el Ecosistema                                                                                                                                                      |
+| :---------------------------- | :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Almacenamiento Lakehouse**  | MinIO (S3-Compatible)           | Separa las zonas `bronze` (datos crudos inmutables), `silver` (datos limpios particionados por `year` y `rating`) y `gold` (agregados analíticos) mediante volúmenes persistentes.    |
+| **Procesamiento Distribuido** | Apache Spark 3.5 (PySpark)      | Ejecuta depuración, _left join_ distribuido, anonimización SHA-256 de `user_id`, auditoría de calidad y modelos de analítica/MLlib.                                                   |
+| **Base de Datos NoSQL**       | MongoDB 7.0 Replica Set (`rs0`) | Almacena **2,105,948 documentos BSON** enriquecidos (`bigdata_amazon.appliances_analytics`) garantizando consistencia fuerte (**CP**) y recuperación automática (_failover_).         |
+| **Gobierno y Calidad**        | Python + PySpark                | Evalúa 18 reglas automatizadas (completitud, validez, unicidad y consistencia) y documenta el diccionario de datos y linaje columna a columna.                                        |
+| **Orquestación**              | Docker Compose + Bash           | Despliega los servicios en una red puente aislada (`bigdata-net`) e inicializa el clúster mediante `init-cluster.sh`.                                                                 |
+| **Consultas MongoDB**         | Python + PyMongo                | Recrea índices post-ETL, ejecuta 3 queries de verificación (count, find con explain/IXSCAN, aggregation pipeline) y persiste resultados en `docs/results/mongo_queries_results.json`. |
 
 ---
 
@@ -105,7 +112,7 @@ _Hallazgo de la agregación:_ Las reseñas verificadas de **1 estrella** acumula
 
 1. **Polarización Bimodal (`69.85%` vs. `11.74%`):** De los **2,105,948 registros** en `silver`, **1,470,933** tienen calificación de 5 estrellas y **247,203** de 1 estrella, configurando una distribución en forma de J típica del comercio electrónico.
 2. **Crecimiento Histórico Sostenido (`341,000+` reseñas en 2021):** Expansión superior a 20× entre 2012 y 2021 con una calificación promedio estabilizada entre `4.2` y `4.3` estrellas durante la última década.
-3. **Diferenciación por Tipo de Artículo (`94,319` productos):** Las refacciones y accesorios específicos (filtros, interruptores, perillas) dominan el Top 10 (~5.0 estrellas), mientras que lavadoras y refrigeradores completos concentran las quejas en el Bottom 10.
+3. **Diferenciación por Tipo de Artículo (`23,354` productos únicos):** Las refacciones y accesorios específicos (filtros, interruptores, perillas) dominan el Top 10 (~5.0 estrellas), mientras que lavadoras y refrigeradores completos concentran las quejas en el Bottom 10.
 
 ### Evidencia Gráfica (`docs/results/`)
 
@@ -127,7 +134,7 @@ _Hallazgo de la agregación:_ Las reseñas verificadas de **1 estrella** acumula
 - **Limitación 2 (Corte Temporal 2023):** El dataset público de UCSD cubre parcialmente el año 2023, explicando el descenso aparente en la última barra anual.
 - **Decisión de Negocio:** Priorizar auditorías de control de calidad sobre líneas de electrodomésticos mayores del Bottom 10 y reforzar el inventario de refacciones de alta rotación.
 
-> _Nota:_ El pipeline analítico completo (`business_insights.py`) genera además 4 visualizaciones complementarias de NLP, anomalías y agrupamiento K-Means (`negative_keywords.png`, `review_length_by_rating.png`, `temporal_anomalies.png` y `product_clusters.png`) almacenadas directamente en `docs/results/`.
+> _Nota:_ El pipeline analítico completo (`business_insights.py`) genera además 4 visualizaciones complementarias de NLP, anomalías y agrupamiento K-Means (`negative_keywords.png`, `review_length_by_rating.png`, `temporal_anomalies.png` y `product_clusters.png`) almacenadas directamente en `docs/results/`. El script `mongo_queries.py` genera `docs/results/mongo_queries_results.json` con los resultados de las 3 consultas de verificación ejecutadas sobre MongoDB.
 
 ---
 
@@ -139,7 +146,7 @@ _Hallazgo de la agregación:_ Las reseñas verificadas de **1 estrella** acumula
 | :-------------------------------------------- | :-------------------- | :------------------------------------------------------------------------ |
 | **Detección de caída (`docker stop mongo1`)** | ~2 – 3 segundos       | Pérdida de _heartbeats_ detectada por `mongo2` y `mongo3`.                |
 | **Tiempo de elección (RTO)**                  | **~10 – 12 segundos** | `mongo2:27017` promovido automáticamente a `PRIMARY` (term 4).            |
-| **Pérdida de datos (RPO)**                    | **0 documentos**      | Conteo intacto de **2,105,948 documentos** durante y después del fallo.     |
+| **Pérdida de datos (RPO)**                    | **0 documentos**      | Conteo intacto de **2,105,948 documentos** durante y después del fallo.   |
 | **Recuperación (`docker start mongo1`)**      | ~20 – 25 segundos     | Sincronización automática de `oplog` y retorno de los 3 nodos saludables. |
 
 ### Auditoría de Calidad de Datos (`governance/data_quality_checks.py`)
@@ -171,7 +178,7 @@ Todos los scripts Python incluyen **autodetección de entorno** (Docker vs. Host
 
 ```powershell
 # 1. Clonar repositorio y levantar infraestructura
-git clone [https://github.com/ShyAd1/proyecto-big-data-nosql.git](https://github.com/ShyAd1/proyecto-big-data-nosql.git)
+git clone https://github.com/ShyAd1/proyecto-big-data-nosql.git
 cd proyecto-big-data-nosql
 docker compose up -d
 bash init-cluster.sh
@@ -182,12 +189,17 @@ docker exec spark-master python3 /app/src/ingest/ingest.py
 
 # 3. ETL Distribuido en PySpark (Bronze -> Silver Parquet + Gold Parquet + MongoDB)
 docker exec spark-master /opt/spark/bin/spark-submit `
+  --master spark://spark-master:7077 `
   --conf spark.jars.ivy=/tmp/.ivy2 `
+  --conf spark.executor.memory=6g `
+  --conf spark.driver.memory=6g `
+  --conf spark.memory.fraction=0.6 `
   --packages org.apache.hadoop:hadoop-aws:3.3.4,org.mongodb.spark:mongo-spark-connector_2.12:10.3.0 `
   /app/src/etl/etl.py
 
 # 4. Auditoría de Calidad de Datos (18 checks)
 docker exec spark-master /opt/spark/bin/spark-submit `
+  --master spark://spark-master:7077 `
   --conf spark.jars.ivy=/tmp/.ivy2 `
   --packages org.apache.hadoop:hadoop-aws:3.3.4 `
   /app/governance/data_quality_checks.py
@@ -195,19 +207,24 @@ docker exec spark-master /opt/spark/bin/spark-submit `
 # 5. Analítica Descriptiva y MLlib (generación de métricas y gráficas)
 docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
 docker exec spark-master /opt/spark/bin/spark-submit `
+  --master spark://spark-master:7077 `
   --driver-memory 4g `
   --executor-memory 4g `
   --conf spark.driver.maxResultSize=2g `
   --conf spark.jars.ivy=/tmp/.ivy2 `
   --packages org.apache.hadoop:hadoop-aws:3.3.4 `
   /app/src/analytics/business_insights.py
+
+# 6. Consultas MongoDB (recrear índices y ejecutar 3 queries de verificación)
+docker exec spark-master pip install -q pymongo
+docker exec spark-master python3 /app/src/analytics/mongo_queries.py
 ```
 
 #### En Linux / macOS / Windows Git Bash (MINGW64)
 
 En Windows Git Bash, evita que MSYS2 traduzca rutas POSIX (/app/...)
 
-```powershell
+```bash
 export MSYS_NO_PATHCONV=1
 ```
 
@@ -229,6 +246,7 @@ docker exec spark-master python3 /app/src/ingest/ingest.py
 
 ```powershell
 docker exec spark-master /opt/spark/bin/spark-submit \
+  --master spark://spark-master:7077 \
   --conf spark.jars.ivy=/tmp/.ivy2 \
   --packages org.apache.hadoop:hadoop-aws:3.3.4,org.mongodb.spark:mongo-spark-connector_2.12:10.3.0 \
   /app/src/etl/etl.py
@@ -238,6 +256,7 @@ docker exec spark-master /opt/spark/bin/spark-submit \
 
 ```powershell
 docker exec spark-master /opt/spark/bin/spark-submit \
+  --master spark://spark-master:7077 \
   --conf spark.jars.ivy=/tmp/.ivy2 \
   --packages org.apache.hadoop:hadoop-aws:3.3.4 \
   /app/governance/data_quality_checks.py
@@ -247,13 +266,21 @@ docker exec spark-master /opt/spark/bin/spark-submit \
 
 ```powershell
 docker exec spark-master pip install -q -r /app/src/analytics/requirements.txt
-docker exec spark-master /opt/spark/bin/spark-submit `
-  --driver-memory 4g `
-  --executor-memory 4g `
-  --conf spark.driver.maxResultSize=2g `
-  --conf spark.jars.ivy=/tmp/.ivy2 `
-  --packages org.apache.hadoop:hadoop-aws:3.3.4 `
+docker exec spark-master /opt/spark/bin/spark-submit \
+  --master spark://spark-master:7077 \
+  --driver-memory 4g \
+  --executor-memory 4g \
+  --conf spark.driver.maxResultSize=2g \
+  --conf spark.jars.ivy=/tmp/.ivy2 \
+  --packages org.apache.hadoop:hadoop-aws:3.3.4 \
   /app/src/analytics/business_insights.py
+```
+
+6. Consultas MongoDB (recrear índices y ejecutar 3 queries de verificación)
+
+```powershell
+docker exec spark-master pip install -q pymongo
+docker exec spark-master python3 /app/src/analytics/mongo_queries.py
 ```
 
 ### Servicios Web Disponibles Durante la Ejecución
@@ -283,7 +310,7 @@ proyecto_big_data/
 └── src/
     ├── ingest/                               # Descarga UCSD, validación SHA-256 y carga a Bronze
     ├── etl/                                  # Limpieza, join, particionamiento y carga a Gold/MongoDB
-    └── analytics/                            # Estadística descriptiva, NLP, anomalías y K-Means
+    └── analytics/                            # Estadística descriptiva, NLP, anomalías, K-Means y consultas MongoDB (mongo_queries.py)
 ```
 
 ---

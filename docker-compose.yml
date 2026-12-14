@@ -27,7 +27,7 @@ services:
   mongo1:
     image: mongo:7.0
     container_name: mongo1
-    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    command: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "1", "--port", "27017"]
     ports:
       - "27017:27017"
     volumes:
@@ -44,7 +44,7 @@ services:
   mongo2:
     image: mongo:7.0
     container_name: mongo2
-    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    command: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "1", "--port", "27017"]
     ports:
       - "27018:27017"
     volumes:
@@ -61,7 +61,7 @@ services:
   mongo3:
     image: mongo:7.0
     container_name: mongo3
-    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    command: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "1", "--port", "27017"]
     ports:
       - "27019:27017"
     volumes:
@@ -99,11 +99,11 @@ services:
   spark-worker:
     image: apache/spark:3.5.10-python3
     container_name: spark-worker
-    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077", "--webui-port", "8081", "--memory", "2G", "--cores", "2"]
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077", "--webui-port", "8081", "--memory", "4G", "--cores", "2"]
     ports:
       - "8081:8081"   # Spark Worker UI
     environment:
-      SPARK_WORKER_MEMORY: 2G
+      SPARK_WORKER_MEMORY: 4G
       SPARK_WORKER_CORES: 2
       SPARK_WORKER_WEBUI_PORT: 8081
       MINIO_ENDPOINT: http://minio:9000

@@ -1,4 +1,5 @@
 import os
+import json
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -13,6 +14,84 @@ from pptx.enum.text import PP_ALIGN
 from pptx.enum.shapes import MSO_SHAPE
 
 os.makedirs("docs", exist_ok=True)
+
+# Load MongoDB query results for PPTX Slide 5
+MONGO_RESULTS_PATH = "docs/results/mongo_queries_results.json"
+mongo_results = {}
+if os.path.exists(MONGO_RESULTS_PATH):
+    with open(MONGO_RESULTS_PATH, "r", encoding="utf-8") as f:
+        mongo_results = json.load(f)
+
+# Helper: Add architecture diagram table (visual block table) for DOCX
+def add_architecture_diagram_table(doc):
+    """Add a visual block/table diagram of NoSQL + Lakehouse Medallion architecture."""
+    add_h2("Arquitectura Conceptual: NoSQL Documental + Lakehouse Medallion")
+    doc.add_paragraph(
+        "El siguiente diagrama en bloques ilustra la arquitectura end-to-end que integra el modelo documental NoSQL "
+        "(MongoDB Replica Set) con el patrón Lakehouse Medallion (Bronze/Silver/Gold en MinIO), el procesamiento "
+        "distribuido (Apache Spark) y la capa de gobierno de datos."
+    )
+
+    # Create a visual flow diagram using a structured table
+    headers = ["Capa / Componente", "Tecnología", "Responsabilidad Clave", "Flujo de Datos"]
+    rows = [
+        [
+            "1. Ingesta Cruda",
+            "Python + UCSD API",
+            "Descarga streaming .jsonl.gz con verificación SHA-256",
+            "UCSD Lab → Bronze (MinIO)",
+        ],
+        [
+            "2. Bronze (Inmutable)",
+            "MinIO (S3 API)",
+            "Almacenamiento raw inmutable, 3 objetos, 516.6 MB, particionado por fecha de ingesta",
+            "Objetos Parquet/JSONL crudos",
+        ],
+        [
+            "3. Procesamiento Distribuido",
+            "Apache Spark 3.5 (PySpark)",
+            "Limpieza, left join reseñas↔metadatos, anonimización SHA-256 (user_id_hash), deduplicación, particionamiento year+rating",
+            "Bronze → Silver (762 particiones)",
+        ],
+        [
+            "4. Silver (Limpio)",
+            "MinIO + Parquet",
+            "2,105,948 registros depurados, esquema validado, PII anonimizada, listo para analítica",
+            "Silver → Gold + MongoDB",
+        ],
+        [
+            "5. Gold (Agregados)",
+            "MinIO + Parquet",
+            "5 tablas analíticas: product_analytics, yearly_trends, category_analytics, rating_distribution, top_products",
+            "Consumo directo por BI/ML",
+        ],
+        [
+            "6. NoSQL Documental (CP)",
+            "MongoDB 7.0 Replica Set rs0 (3 nodos)",
+            "2,105,948 documentos BSON enriquecidos, índices compuestos (year, rating, parent_asin), Aggregation Pipeline nativo, w:majority",
+            "Silver → MongoDB (mongo-spark-connector)",
+        ],
+        [
+            "7. Gobierno y Auditoría",
+            "PySpark + Python",
+            "18 reglas (completitud, validez, unicidad, consistencia), linaje columna a columna, reporte JSON en Gold",
+            "Silver/Gold → governance/",
+        ],
+        [
+            "8. Consultas y Entregables",
+            "PyMongo + python-docx/pptx",
+            "3 queries verificación (count, find+explain, aggregation), DOCX investigación, PPTX presentación",
+            "MongoDB → docs/results/",
+        ],
+    ]
+    add_table(headers, rows, [1.3, 1.2, 2.5, 1.5])
+
+    doc.add_paragraph(
+        "Esta arquitectura garantiza: (1) Separación de responsabilidades por capas Medallion, "
+        "(2) Consistencia fuerte (CP) en la capa operativa NoSQL mediante Replica Set con consenso Raft, "
+        "(3) Escalamiento horizontal en procesamiento (Spark Worker) y almacenamiento (MinIO/MongoDB Sharding), "
+        "(4) Trazabilidad completa desde la ingesta UCSD hasta cada métrica analítica y entregable documental."
+    )
 
 # ==============================================================================
 # 1. DOCUMENTO WORD: INVESTIGACION_NOSQL_DOCUMENTAL.docx (> 2,750 PALABRAS CUERPO)
@@ -224,7 +303,7 @@ add_table(
     [
         ["Unidad de Aprendizaje", "Big Data — Grupo 7BM1"],
         ["Evaluación", "Segundo Parcial: Investigación Documental (Línea NoSQL)"],
-        ["Autor", "Adair Hernández Valdivia"],
+        ["Autores", "Kitzia María Araujo Pérez, Adair Hernández Valdivia, Luis Axel Zarate Lozano"],
         [
             "Caso de Aplicación",
             "Almacenamiento y consulta analítica sobre Amazon Reviews 2023 (Appliances)",
@@ -347,11 +426,23 @@ add_h2("3.1 Teorema CAP y Extensión PACELC")
 doc.add_paragraph(
     "Formulado por Eric Brewer (2000) y demostrado formalmente por Gilbert y Lynch (2002), el Teorema CAP establece que un sistema de datos distribuido no puede garantizar simultáneamente las tres propiedades siguientes ante la ocurrencia de una partición de red:"
 )
-doc.add_paragraph(
-    "1. Consistencia (Consistency - C): Todos los nodos activos observan exactamente la misma versión de los datos al mismo tiempo tras completar una operación de escritura (linearizabilidad)."
-    "2. Disponibilidad (Availability - A): Toda petición recibida por un nodo no caído obtiene una respuesta válida (no de error), sin garantizar que contenga la escritura más reciente."
-    "3. Tolerancia a Particiones (Partition Tolerance - P): El sistema continúa operando a pesar de la pérdida o retraso arbitrario de mensajes entre subredes de nodos."
-)
+p = doc.add_paragraph()
+p.style = 'List Number'
+r = p.add_run("Consistencia (Consistency - C): Todos los nodos activos observan exactamente la misma versión de los datos al mismo tiempo tras completar una operación de escritura (linearizabilidad).")
+r.font.size = Pt(11)
+r.font.color.rgb = DARK_TEXT
+
+p = doc.add_paragraph()
+p.style = 'List Number'
+r = p.add_run("Disponibilidad (Availability - A): Toda petición recibida por un nodo no caído obtiene una respuesta válida (no de error), sin garantizar que contenga la escritura más reciente.")
+r.font.size = Pt(11)
+r.font.color.rgb = DARK_TEXT
+
+p = doc.add_paragraph()
+p.style = 'List Number'
+r = p.add_run("Tolerancia a Particiones (Partition Tolerance - P): El sistema continúa operando a pesar de la pérdida o retraso arbitrario de mensajes entre subredes de nodos.")
+r.font.size = Pt(11)
+r.font.color.rgb = DARK_TEXT
 doc.add_paragraph(
     "Dado que los fallos de red son inevitables en entornos distribuidos, todo sistema real debe ser tolerante a particiones (P), reduciendo la elección práctica a sistemas CP (priorizan consistencia rechazando escrituras en la partición minoritaria) o sistemas AP (priorizan disponibilidad aceptando escrituras divergentes que luego convergen mediante consistencia eventual). Posteriormente, Daniel Abadi (2012) extendió este marco mediante el Teorema PACELC, señalando que incluso en ausencia de particiones (Else), el sistema debe elegir entre baja latencia (Latency - L) y consistencia fuerte (Consistency - C). En consecuencia, sistemas como MongoDB se clasifican por defecto como PC/EC (consistencia fuerte tanto ante particiones como en operación normal), mientras que Cassandra y DynamoDB operan típicamente como PA/EL (priorizan disponibilidad y mínima latencia mediante consistencia eventual ajustable)."
 )
@@ -360,11 +451,24 @@ add_h2("3.2 Replicación, Consenso y Particionamiento Horizontal (Sharding)")
 doc.add_paragraph(
     "Para alcanzar alta disponibilidad y escalar el almacenamiento más allá de los límites físicos de un único servidor, las arquitecturas NoSQL combinan tres mecanismos fundamentales (Kleppmann, 2017):"
 )
-doc.add_paragraph(
-    "• Replicación Primario-Secundario (Master-Slave / Replica Set): Utilizada por MongoDB, donde un único nodo primario recibe todas las escrituras y las registra en un diario idempotente de operaciones (oplog). Los nodos secundarios replican dicho registro de forma asíncrona y, mediante un algoritmo de consenso derivado de Raft, eligen automáticamente un nuevo primario en cuestión de segundos si el líder deja de emitir latidos (heartbeats). Al configurar writeConcern: 'majority', una escritura solo se confirma cuando la mayoría de los nodos con derecho a voto la han persistido en su oplog, evitando reversiones (rollbacks) y garantizando consistencia fuerte (CP)."
-    "• Replicación sin Líder (Leaderless / Dynamo-style): Empleada por Apache Cassandra, donde cualquier nodo coordinador puede aceptar lecturas y escrituras aplicando un quórum configurable (R + W > N, donde N es el factor de replicación, W el quórum de escritura y R el de lectura) sobre un anillo de hashing consistente. Este enfoque privilegia la disponibilidad continua (AP) y resuelve conflictos entre réplicas mediante marcas de tiempo (Last-Write-Wins), reparación en lectura (Read Repair) y árboles de Merkle (Anti-Entropy Repair)."
-    "• Particionamiento Horizontal (Sharding): Divide una colección masiva en fragmentos disjuntos (shards) distribuidos entre múltiples servidores mediante una clave de partición (Shard Key). El particionamiento por rango (Ranged Sharding) facilita consultas sobre intervalos continuos (como rangos de fechas), pero corre el riesgo de crear puntos calientes (hotspots) si todas las escrituras recientes inciden sobre el último fragmento. En contraste, el particionamiento por hash (Hashed Sharding) aplica una función resumen sobre la clave (como parent_asin o user_id_hash) para distribuir uniformemente los documentos entre todos los shards, equilibrando la carga de escritura."
-)
+
+p = doc.add_paragraph()
+p.style = 'List Bullet'
+r = p.add_run("Replicación Primario-Secundario (Master-Slave / Replica Set): Utilizada por MongoDB, donde un único nodo primario recibe todas las escrituras y las registra en un diario idempotente de operaciones (oplog). Los nodos secundarios replican dicho registro de forma asíncrona y, mediante un algoritmo de consenso derivado de Raft, eligen automáticamente un nuevo primario en cuestión de segundos si el líder deja de emitir latidos (heartbeats). Al configurar writeConcern: 'majority', una escritura solo se confirma cuando la mayoría de los nodos con derecho a voto la han persistido en su oplog, evitando reversiones (rollbacks) y garantizando consistencia fuerte (CP).")
+r.font.size = Pt(11)
+r.font.color.rgb = DARK_TEXT
+
+p = doc.add_paragraph()
+p.style = 'List Bullet'
+r = p.add_run("Replicación sin Líder (Leaderless / Dynamo-style): Empleada por Apache Cassandra, donde cualquier nodo coordinador puede aceptar lecturas y escrituras aplicando un quórum configurable (R + W > N, donde N es el factor de replicación, W el quórum de escritura y R el de lectura) sobre un anillo de hashing consistente. Este enfoque privilegia la disponibilidad continua (AP) y resuelve conflictos entre réplicas mediante marcas de tiempo (Last-Write-Wins), reparación en lectura (Read Repair) y árboles de Merkle (Anti-Entropy Repair).")
+r.font.size = Pt(11)
+r.font.color.rgb = DARK_TEXT
+
+p = doc.add_paragraph()
+p.style = 'List Bullet'
+r = p.add_run("Particionamiento Horizontal (Sharding): Divide una colección masiva en fragmentos disjuntos (shards) distribuidos entre múltiples servidores mediante una clave de partición (Shard Key). El particionamiento por rango (Ranged Sharding) facilita consultas sobre intervalos continuos (como rangos de fechas), pero corre el riesgo de crear puntos calientes (hotspots) si todas las escrituras recientes inciden sobre el último fragmento. En contraste, el particionamiento por hash (Hashed Sharding) aplica una función resumen sobre la clave (como parent_asin o user_id_hash) para distribuir uniformemente los documentos entre todos los shards, equilibrando la carga de escritura.")
+r.font.size = Pt(11)
+r.font.color.rgb = DARK_TEXT
 
 # SECCIÓN 4
 add_h1("4. Matriz Comparativa, Límites y Criterios de Selección Tecnológica")
@@ -439,6 +543,9 @@ add_callout(
     "Para el caso de estudio de reseñas de electrodomésticos (2.1 millones de registros enriquecidos con metadatos polimórficos de catálogo), se seleccionó MongoDB 7.0 en topología Replica Set (3 nodos) integrado con Apache Spark mediante el conector oficial mongo-spark-connector. A diferencia de Redis (limitado por memoria RAM y carente de operadores de agregación complejos) o Cassandra (que impediría ejecutar consultas analíticas flexibles por categoría, año y sentimiento sin duplicar tablas por cada patrón de consulta), MongoDB modela naturalmente cada reseña enriquecida como un documento BSON autodescriptivo, ofrece pipelines de agregación nativos ($match, $group, $sort) y garantiza consistencia fuerte (CP) con recuperación automática ante fallos de nodo (RTO ~12 s, RPO = 0).",
 )
 
+# Diagrama conceptual de arquitectura NoSQL + Lakehouse Medallion
+add_architecture_diagram_table(doc)
+
 # SECCIÓN 5: REFERENCIAS
 add_h1("5. Referencias Bibliográficas")
 refs = [
@@ -462,6 +569,21 @@ for ref in refs:
     pr.paragraph_format.line_spacing = 1.15
     rr = pr.add_run(ref)
     rr.font.size = Pt(10)
+
+# DECLARACIÓN DE TRANSPARENCIA E IA
+add_h1("6. Declaración de Transparencia, Procedencia y Uso de Inteligencia Artificial")
+doc.add_paragraph(
+    "Procedencia de los Datos: Conjunto de datos público Amazon Reviews 2023 (Appliances) recopilado y publicado para investigación académica por McAuley Lab, University of California San Diego (Hou et al., 2024)."
+)
+doc.add_paragraph(
+    "Código Reutilizado y Dependencias: Se emplearon bibliotecas y conectores oficiales de código abierto (org.apache.hadoop:hadoop-aws:3.3.4, org.mongodb.spark:mongo-spark-connector_2.12:10.3.0, pyspark, boto3, python-docx, python-pptx) junto con plantillas estándar de Docker Compose."
+)
+doc.add_paragraph(
+    "Apoyo de Inteligencia Artificial: Se utilizaron asistentes de inteligencia artificial (Claude Code y Gemini) como herramienta de apoyo para la estructuración modular del código PySpark, depuración de compatibilidad en contenedores Windows/Docker y edición de entregables documentales. Todos los scripts, consultas, validaciones de calidad y pruebas de failover fueron ejecutados y verificados directamente por los autores en su entorno local."
+)
+doc.add_paragraph(
+    "Protección de Credenciales y Datos: No se publican credenciales productivas ni datos personales sin anonimizar (user_id transformado mediante SHA-256; archivos crudos excluidos mediante .gitignore)."
+)
 
 doc.save("docs/INVESTIGACION_NOSQL_DOCUMENTAL.docx")
 print("Generado: docs/INVESTIGACION_NOSQL_DOCUMENTAL.docx")
@@ -634,7 +756,7 @@ r_s1.font.size = PptxPt(17)
 r_s1.font.color.rgb = PptxRGB(203, 213, 225)
 
 r_m1 = tf1.add_paragraph().add_run()
-r_m1.text = "Autor: Adair Hernández Valdivia   |   Grupo: 7BM1   |   Diciembre de 2026"
+r_m1.text = "Autores: Kitzia María Araujo Pérez, Adair Hernández Valdivia, Luis Axel Zarate Lozano   |   Grupo: 7BM1   |   Diciembre de 2026"
 r_m1.font.size = PptxPt(14)
 r_m1.font.color.rgb = PptxRGB(148, 163, 184)
 
@@ -941,25 +1063,122 @@ add_card(
     ],
     accent_color=C_BLUE,
 )
-add_card(
-    s5,
-    0.6,
-    4.1,
-    12.1,
-    2.7,
-    "Consulta 3: Aggregation Pipeline ($match + $group + $sort) en MongoDB",
-    [
-        (
-            "Pipeline Ejecutado: ",
-            "db.appliances_analytics.aggregate([ { $match: { verified_purchase: true } }, { $group: { _id: '$rating', total_reviews: { $sum: 1 }, avg_helpful: { $avg: '$helpful_vote' } } }, { $sort: { _id: -1 } } ])",
-        ),
-        (
-            "Resultado Analítico: ",
-            "Agrupa las compras verificadas por nivel de calificación (5 a 1 estrellas), demostrando que las reseñas críticas (1 estrella) reciben mayor promedio de votos útiles (helpful_vote) por parte de otros compradores.",
-        ),
-    ],
-    accent_color=C_TEAL,
-)
+
+# Consulta 3: Aggregation Pipeline - Tabla con resultados numéricos reales
+agg_results = mongo_results.get("queries", {}).get("query_3_aggregation", {}).get("results", [])
+if agg_results:
+    # Add table with real results
+    table_left = 0.6
+    table_top = 4.1
+    table_width = 12.1
+    table_height = 2.7
+
+    rows_count = len(agg_results) + 1  # header + data rows
+    cols_count = 4  # Rating, Total Reseñas, Promedio Votos Útiles, Longitud Promedio Texto
+
+    table_shape = s5.shapes.add_table(rows_count, cols_count, PptxInches(table_left), PptxInches(table_top), PptxInches(table_width), PptxInches(table_height))
+    table = table_shape.table
+
+    # Style the table
+    for row in table.rows:
+        for cell in row.cells:
+            cell.vertical_anchor = 3  # MSO_ANCHOR.MIDDLE
+            for paragraph in cell.text_frame.paragraphs:
+                paragraph.alignment = PP_ALIGN.CENTER
+                for run in paragraph.runs:
+                    run.font.size = PptxPt(11)
+                    run.font.name = "Calibri"
+
+    # Header row
+    headers = ["Rating (Estrellas)", "Total Reseñas\n(Verificadas)", "Promedio\nVotos Útiles", "Longitud Promedio\nTexto (chars)"]
+    for j, h in enumerate(headers):
+        cell = table.cell(0, j)
+        cell.fill.solid()
+        cell.fill.fore_color.rgb = C_NAVY
+        for paragraph in cell.text_frame.paragraphs:
+            for run in paragraph.runs:
+                run.font.bold = True
+                run.font.color.rgb = C_WHITE
+                run.font.size = PptxPt(11)
+        cell.text_frame.paragraphs[0].text = h
+
+    # Data rows
+    for i, row_data in enumerate(agg_results):
+        rating = int(row_data["_id"])
+        total = row_data["total_resenas"]
+        avg_helpful = row_data["promedio_votos_utiles"]
+        avg_len = row_data["longitud_promedio_texto"]
+
+        # Color code by rating
+        if rating == 5:
+            row_color = PptxRGB(39, 174, 96)  # Green
+        elif rating == 4:
+            row_color = PptxRGB(46, 204, 113)
+        elif rating == 3:
+            row_color = PptxRGB(241, 196, 15)
+        elif rating == 2:
+            row_color = PptxRGB(230, 126, 34)
+        else:  # rating == 1
+            row_color = PptxRGB(231, 76, 60)  # Red
+
+        row_values = [f"{rating} ★", f"{total:,}", f"{avg_helpful:.2f}", f"{avg_len:.1f}"]
+        for j, val in enumerate(row_values):
+            cell = table.cell(i + 1, j)
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = PptxRGB(248, 250, 252) if i % 2 == 0 else PptxRGB(238, 242, 248)
+            cell.text_frame.paragraphs[0].text = val
+            for paragraph in cell.text_frame.paragraphs:
+                for run in paragraph.runs:
+                    run.font.size = PptxPt(11)
+                    run.font.name = "Calibri"
+                    if j == 0:
+                        run.font.bold = True
+                        run.font.color.rgb = row_color
+                    else:
+                        run.font.color.rgb = C_DARK
+
+    # Set column widths
+    table.columns[0].width = PptxInches(2.0)
+    table.columns[1].width = PptxInches(3.0)
+    table.columns[2].width = PptxInches(3.5)
+    table.columns[3].width = PptxInches(3.6)
+
+    # Add execution time note below table
+    exec_time = mongo_results.get("queries", {}).get("query_2_filtered_explain", {}).get("explain", {}).get("executionStats", {}).get("executionTimeMillis", 9)
+    note_box = s5.shapes.add_textbox(
+        PptxInches(table_left), PptxInches(table_top + table_height + 0.05),
+        PptxInches(table_width), PptxInches(0.35)
+    )
+    note_tf = note_box.text_frame
+    note_tf.word_wrap = True
+    note_p = note_tf.paragraphs[0]
+    note_p.alignment = PP_ALIGN.LEFT
+    note_run = note_p.add_run()
+    note_run.text = f"⚡ Tiempo de ejecución con índice (Consulta 2): {exec_time} ms  |  Fuente: docs/results/mongo_queries_results.json"
+    note_run.font.size = PptxPt(10)
+    note_run.font.italic = True
+    note_run.font.color.rgb = C_MUTED
+else:
+    # Fallback if no results
+    add_card(
+        s5,
+        0.6,
+        4.1,
+        12.1,
+        2.7,
+        "Consulta 3: Aggregation Pipeline ($match + $group + $sort) en MongoDB",
+        [
+            (
+                "Pipeline Ejecutado: ",
+                "db.appliances_analytics.aggregate([ { $match: { verified_purchase: true } }, { $group: { _id: '$rating', total_reviews: { $sum: 1 }, avg_helpful: { $avg: '$helpful_vote' } } }, { $sort: { _id: -1 } } ])",
+            ),
+            (
+                "Resultado Analítico: ",
+                "Agrupa las compras verificadas por nivel de calificación (5 a 1 estrellas), demostrando que las reseñas críticas (1 estrella) reciben mayor promedio de votos útiles (helpful_vote) por parte de otros compradores.",
+            ),
+        ],
+        accent_color=C_TEAL,
+    )
 
 # SLIDE 6: RESULTADOS ANALÍTICOS Y MÉTRICAS CLAVE
 s6 = prs.slides.add_slide(blank_layout)
@@ -983,7 +1202,7 @@ metrics = [
         C_NAVY,
     ),
     (
-        "94,319",
+        "23,354",
         "Productos Únicos Evaluados",
         "Segmentados en 4 clústeres K-Means (populares, nicho, problemáticos y premium).",
         C_BLUE,
@@ -1045,59 +1264,98 @@ add_card(
         ),
         (
             "Resultado 3 · Madurez del Comercio Electrónico: ",
-            "El volumen creció >20x entre 2012 y 2021 manteniendo alta proporción de compras verificadas (>85%).",
+            "El volumen creció >20x entre 2012 y 2021 manteniendo alta proporción de compras verificadas (95.84%).",
         ),
     ],
     accent_color=C_NAVY,
 )
 
-# SLIDE 7: VISUALIZACIONES, INTERPRETACIÓN Y LIMITACIONES
+# SLIDE 7: VISUALIZACIONES, INTERPRETACIÓN Y LIMITACIONES (7 GRÁFICAS)
 s7 = prs.slides.add_slide(blank_layout)
 style_slide_base(
     s7,
     "6. Evidencia Visual, Interpretación y Limitaciones",
-    "Gráficas generadas directamente por el pipeline analítico (docs/results/)",
+    "7 Gráficas generadas directamente por el pipeline analítico (docs/results/)",
     7,
 )
-img_specs = [
+# Primera fila: 4 gráficas
+img_specs_row1 = [
     (
         "docs/results/rating_distribution.png",
-        "Distribución de Ratings (1–5)",
+        "1. Distribución de Ratings (1–5)",
         0.6,
         1.3,
-        3.85,
+        3.0,
     ),
     (
         "docs/results/top_bottom_products.png",
-        "Top 10 vs. Bottom 10 Productos",
-        4.72,
+        "2. Top 10 vs. Bottom 10 Productos",
+        3.75,
         1.3,
-        3.85,
+        3.0,
     ),
-    ("docs/results/yearly_trends.png", "Tendencia Anual (2000–2023)", 8.85, 1.3, 3.85),
+    (
+        "docs/results/yearly_trends.png",
+        "3. Tendencia Anual (2000–2023)",
+        6.9,
+        1.3,
+        3.0,
+    ),
+    (
+        "docs/results/negative_keywords.png",
+        "4. Palabras Clave Negativas (NLP)",
+        10.05,
+        1.3,
+        3.0,
+    ),
 ]
-for img_p, cap, ix, iy, iw in img_specs:
+# Segunda fila: 3 gráficas
+img_specs_row2 = [
+    (
+        "docs/results/review_length_by_rating.png",
+        "5. Longitud de Reseña por Rating",
+        0.6,
+        3.75,
+        3.0,
+    ),
+    (
+        "docs/results/temporal_anomalies.png",
+        "6. Anomalías Temporales",
+        3.75,
+        3.75,
+        3.0,
+    ),
+    (
+        "docs/results/product_clusters.png",
+        "7. Clústeres K-Means de Productos",
+        6.9,
+        3.75,
+        3.0,
+    ),
+]
+
+for img_p, cap, ix, iy, iw in img_specs_row1 + img_specs_row2:
     if os.path.exists(img_p):
         s7.shapes.add_picture(
             img_p, PptxInches(ix), PptxInches(iy), width=PptxInches(iw)
         )
     cb = s7.shapes.add_textbox(
-        PptxInches(ix), PptxInches(3.65), PptxInches(iw), PptxInches(0.35)
+        PptxInches(ix), PptxInches(iy + 1.85), PptxInches(iw), PptxInches(0.35)
     )
     cp = cb.text_frame.paragraphs[0]
     cp.alignment = PP_ALIGN.CENTER
     cr = cp.add_run()
     cr.text = cap
-    cr.font.size = PptxPt(11)
+    cr.font.size = PptxPt(9)
     cr.font.bold = True
     cr.font.color.rgb = C_NAVY
 
 add_card(
     s7,
     0.6,
-    4.15,
     5.85,
-    2.6,
+    5.85,
+    1.35,
     "Decisiones de Negocio Sustentadas",
     [
         (
@@ -1114,9 +1372,9 @@ add_card(
 add_card(
     s7,
     6.85,
-    4.15,
     5.85,
-    2.6,
+    5.85,
+    1.35,
     "Limitaciones Metodológicas Identificadas",
     [
         (
@@ -1170,8 +1428,12 @@ add_card(
     1.35,
     5.85,
     5.35,
-    "Declaración de Procedencia y Apoyo de IA",
+    "Declaración de Procedencia, Equipo y Apoyo de IA",
     [
+        (
+            "Integrantes del Equipo: ",
+            "Kitzia María Araujo Pérez, Adair Hernández Valdivia, Luis Axel Zarate Lozano",
+        ),
         (
             "Procedencia de Datos: ",
             "Dataset público Amazon Reviews 2023 (Appliances) de UCSD McAuley Lab (Hou et al., 2024), uso académico permitido.",

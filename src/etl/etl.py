@@ -5,13 +5,16 @@ Reads from MinIO Bronze, processes with PySpark, writes to Silver/Gold zones and
 """
 
 import sys
+import json
+from datetime import datetime
 from pathlib import Path
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
     col, year, month, dayofmonth, to_timestamp, from_unixtime,
     sha2, concat_ws, lit, when, isnan, count, avg, min as spark_min,
     max as spark_max, sum as spark_sum, stddev, collect_list,
-    size, split, regexp_replace, lower, trim, udf, length
+    size, split, regexp_replace, lower, trim, udf, length,
+    countDistinct
 )
 from pyspark.sql.types import (
     StructType, StructField, StringType, LongType, DoubleType,
@@ -116,6 +119,7 @@ def read_bronze_data(spark: SparkSession):
 def clean_reviews(reviews_df):
     """Clean and transform reviews data."""
     print("Cleaning reviews...")
+    counts = {"bronze_raw": reviews_df.count()}
 
     # Remove records with null parent_asin or user_id
     reviews_clean = reviews_df.filter(
@@ -123,12 +127,20 @@ def clean_reviews(reviews_df):
         col("user_id").isNotNull() &
         col("rating").isNotNull()
     )
+    counts["after_null_filter"] = reviews_clean.count()
+    counts["nulls_removed"] = counts["bronze_raw"] - counts["after_null_filter"]
 
     # Remove duplicates
+    before_dedup = reviews_clean.count()
     reviews_clean = reviews_clean.dropDuplicates(["user_id", "parent_asin", "timestamp"])
+    counts["after_dedup"] = reviews_clean.count()
+    counts["duplicates_removed"] = before_dedup - counts["after_dedup"]
 
     # Validate rating range [1, 5]
+    before_rating = reviews_clean.count()
     reviews_clean = reviews_clean.filter((col("rating") >= 1) & (col("rating") <= 5))
+    counts["after_rating_filter"] = reviews_clean.count()
+    counts["invalid_rating_removed"] = before_rating - counts["after_rating_filter"]
 
     # Convert timestamp to proper datetime
     reviews_clean = reviews_clean.withColumn(
@@ -161,37 +173,47 @@ def clean_reviews(reviews_df):
         "text_clean": ""
     })
 
-    print(f"Clean reviews count: {reviews_clean.count()}")
-    return reviews_clean
+    counts["silver_final"] = reviews_clean.count()
+    print(f"Clean reviews count: {counts['silver_final']}")
+    return reviews_clean, counts
 
 
 def clean_metadata(meta_df):
     """Clean and transform metadata."""
     print("Cleaning metadata...")
+    counts = {"bronze_raw": meta_df.count()}
 
     # Remove records with null parent_asin
     meta_clean = meta_df.filter(col("parent_asin").isNotNull())
+    counts["after_null_filter"] = meta_clean.count()
+    counts["nulls_removed"] = counts["bronze_raw"] - counts["after_null_filter"]
 
     # Remove duplicates
+    before_dedup = meta_clean.count()
     meta_clean = meta_clean.dropDuplicates(["parent_asin"])
+    counts["after_dedup"] = meta_clean.count()
+    counts["duplicates_removed"] = before_dedup - counts["after_dedup"]
 
-    # Fill nulls for numeric fields
+    # Fill nulls for numeric fields (price kept as null to avoid skewing averages)
     meta_clean = meta_clean.fillna({
         "average_rating": 0.0,
-        "rating_number": 0,
-        "price": 0.0
+        "rating_number": 0
     })
 
     # Validate average_rating range
+    before_rating = meta_clean.count()
     meta_clean = meta_clean.filter((col("average_rating") >= 0) & (col("average_rating") <= 5))
+    counts["after_rating_filter"] = meta_clean.count()
+    counts["invalid_rating_removed"] = before_rating - counts["after_rating_filter"]
 
     # Clean text fields
     meta_clean = meta_clean.withColumn(
         "title_clean", trim(regexp_replace(col("title"), r"\s+", " "))
     )
 
-    print(f"Clean metadata count: {meta_clean.count()}")
-    return meta_clean
+    counts["silver_final"] = meta_clean.count()
+    print(f"Clean metadata count: {counts['silver_final']}")
+    return meta_clean, counts
 
 
 def join_reviews_metadata(reviews_df, meta_df):
@@ -275,7 +297,7 @@ def create_gold_aggregations(silver_df):
             stddev("rating").alias("rating_stddev"),
             avg("helpful_vote").alias("avg_helpful_votes"),
             spark_sum(when(col("verified_purchase"), 1).otherwise(0)).alias("verified_purchases"),
-            spark_sum(when(col("verified_purchase"), 1).otherwise(0)) / count("*").alias("verified_purchase_ratio"),
+            (spark_sum(when(col("verified_purchase"), 1).otherwise(0)) / count("*")).alias("verified_purchase_ratio"),
             avg(length(col("text_clean"))).alias("avg_review_length"),
             collect_list("year").alias("review_years")
         )
@@ -285,7 +307,7 @@ def create_gold_aggregations(silver_df):
         .agg(
             count("*").alias("total_reviews"),
             avg("rating").alias("avg_rating"),
-            count("parent_asin").alias("products_reviewed"),
+            countDistinct("parent_asin").alias("products_reviewed"),
             spark_sum(when(col("verified_purchase"), 1).otherwise(0)).alias("verified_purchases")
         ).orderBy("year")
 
@@ -294,7 +316,7 @@ def create_gold_aggregations(silver_df):
         .agg(
             count("*").alias("total_reviews"),
             avg("rating").alias("avg_rating"),
-            count("parent_asin").alias("unique_products"),
+            countDistinct("parent_asin").alias("unique_products"),
             avg("price").alias("avg_price")
         ).orderBy(col("total_reviews").desc())
 
@@ -437,16 +459,20 @@ def main():
     try:
         # Read from Bronze
         reviews_df, meta_df = read_bronze_data(spark)
+        bronze_reviews_count = reviews_df.count()
+        bronze_meta_count = meta_df.count()
 
-        # Clean data
-        reviews_clean = clean_reviews(reviews_df)
-        meta_clean = clean_metadata(meta_df)
+        # Clean data (track pre-cleaning profiles)
+        reviews_clean, reviews_counts = clean_reviews(reviews_df)
+        meta_clean, meta_counts = clean_metadata(meta_df)
 
         # Join
         joined_df = join_reviews_metadata(reviews_clean, meta_clean)
+        joined_count = joined_df.count()
 
         # Write Silver
         silver_df = write_silver(joined_df)
+        silver_count = silver_df.count()
 
         # Create Gold aggregations
         gold_tables = create_gold_aggregations(silver_df)
@@ -456,6 +482,45 @@ def main():
 
         # Data quality checks
         dq_pass, dq_results = run_data_quality_checks(silver_df)
+
+        # Save pre-cleaning profile to data_quality_report.json
+        pre_cleaning_profile = {
+            "timestamp": datetime.now().isoformat(),
+            "bronze": {
+                "reviews_raw": bronze_reviews_count,
+                "metadata_raw": bronze_meta_count
+            },
+            "reviews_cleaning": reviews_counts,
+            "metadata_cleaning": meta_counts,
+            "join": {
+                "joined_count": joined_count,
+                "reviews_lost_in_join": reviews_counts["silver_final"] - joined_count
+            },
+            "silver_final_count": silver_count
+        }
+
+        # Save to local file (governance/data_quality_report.json)
+        from pathlib import Path
+        report_dir = Path(__file__).resolve().parent.parent.parent / "governance"
+        report_dir.mkdir(exist_ok=True)
+        report_path = report_dir / "data_quality_report.json"
+
+        # Load existing report if exists and merge
+        existing_report = {}
+        if report_path.exists():
+            try:
+                with open(report_path, "r") as f:
+                    existing_report = json.load(f)
+            except:
+                pass
+
+        # Merge pre_cleaning_profile into existing report
+        existing_report["pre_cleaning_profile"] = pre_cleaning_profile
+
+        with open(report_path, "w") as f:
+            json.dump(existing_report, f, indent=2, default=str)
+
+        print(f"\nPre-cleaning profile saved to: {report_path}")
 
         print("\n" + "=" * 60)
         if dq_pass:

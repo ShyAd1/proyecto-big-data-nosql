@@ -17,7 +17,11 @@ from pyspark.sql.types import StructType, StructField, StringType, LongType, Dou
 
 # Add src to path for shared config
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from config import MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY, SILVER_BUCKET, GOLD_BUCKET
+from config import MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY, SILVER_BUCKET, GOLD_BUCKET, BRONZE_BUCKET
+
+# Use relative path with auto-detection for Docker/Host
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPORT_PATH = PROJECT_ROOT / "governance" / "data_quality_report.json"
 
 
 def create_spark_session():
@@ -228,6 +232,66 @@ def generate_quality_report(all_results):
     return report
 
 
+def compute_pre_cleaning_profile(spark):
+    """Compute pre-cleaning profile: Bronze raw vs Silver cleaned counts."""
+    print("\n" + "=" * 60)
+    print("PRE-CLEANING PROFILE (Bronze → Silver)")
+    print("=" * 60)
+
+    profile = {}
+
+    # Read Bronze raw data
+    print("\nReading Bronze layer (raw)...")
+    try:
+        bronze_df = spark.read.parquet(f"s3a://{BRONZE_BUCKET}/appliances_reviews_raw")
+        bronze_count = bronze_df.count()
+        print(f"Bronze raw records: {bronze_count}")
+        profile["bronze_raw_records"] = bronze_count
+    except Exception as e:
+        print(f"Could not read Bronze: {e}")
+        profile["bronze_raw_records"] = None
+
+    # Read Silver cleaned data
+    print("\nReading Silver layer (cleaned)...")
+    silver_df = spark.read.parquet(f"s3a://{SILVER_BUCKET}/appliances_reviews")
+    silver_count = silver_df.count()
+    print(f"Silver cleaned records: {silver_count}")
+    profile["silver_cleaned_records"] = silver_count
+
+    # Calculate differences
+    if profile["bronze_raw_records"] is not None:
+        profile["records_removed"] = profile["bronze_raw_records"] - silver_count
+        profile["removal_pct"] = round((profile["records_removed"] / profile["bronze_raw_records"]) * 100, 2)
+        print(f"Records removed: {profile['records_removed']} ({profile['removal_pct']}%)")
+
+    # Nulls in critical columns (Bronze)
+    if profile["bronze_raw_records"] is not None:
+        critical_cols = ["parent_asin", "user_id", "rating", "timestamp", "year"]
+        nulls_removed = {}
+        for col_name in critical_cols:
+            if col_name in bronze_df.columns:
+                null_count = bronze_df.filter(col(col_name).isNull()).count()
+                nulls_removed[col_name] = null_count
+        profile["nulls_removed_per_column"] = nulls_removed
+        print(f"Nulls removed per column: {nulls_removed}")
+
+    # Duplicates removed (business key: user_id, parent_asin, timestamp)
+    if profile["bronze_raw_records"] is not None:
+        if all(c in bronze_df.columns for c in ["user_id", "parent_asin", "timestamp"]):
+            total_bronze = bronze_df.count()
+            unique_bronze = bronze_df.dropDuplicates(["user_id", "parent_asin", "timestamp"]).count()
+            dup_removed = total_bronze - unique_bronze
+            profile["duplicates_removed"] = dup_removed
+            print(f"Duplicates removed (business key): {dup_removed}")
+
+    # Final target count (should match 2,105,948)
+    profile["final_target"] = 2105948
+    profile["matches_target"] = silver_count == 2105948
+    print(f"Final Silver count matches target (2,105,948): {profile['matches_target']}")
+
+    return profile
+
+
 def main():
     print("=" * 60)
     print("DATA QUALITY CHECKS - Amazon Reviews Appliances")
@@ -239,6 +303,9 @@ def main():
     all_results = {}
 
     try:
+        # Compute pre-cleaning profile (Bronze vs Silver)
+        pre_cleaning_profile = compute_pre_cleaning_profile(spark)
+
         # Read Silver layer
         print("\nReading Silver layer...")
         silver_df = spark.read.parquet(f"s3a://{SILVER_BUCKET}/appliances_reviews")
@@ -255,13 +322,12 @@ def main():
 
         # Generate report
         report = generate_quality_report(all_results)
+        report["pre_cleaning_profile"] = pre_cleaning_profile
 
         # Save report
-        output_path = "/app/governance/data_quality_report.json"
-        import os
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
-        with open(output_path, "w") as f:
-            json.dump(report, f, indent=2)
+        REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(REPORT_PATH, "w") as f:
+            json.dump(report, f, indent=2, default=str)
 
         print("\n" + "=" * 60)
         print("DATA QUALITY REPORT SUMMARY")
@@ -271,7 +337,7 @@ def main():
         print(f"Failed:       {report['summary']['failed']}")
         print(f"Warnings:     {report['summary']['warnings']}")
         print(f"Skipped:      {report['summary']['skipped']}")
-        print(f"\nReport saved to: {output_path}")
+        print(f"\nReport saved to: {REPORT_PATH}")
 
         # Also save to MinIO for persistence
         try:
@@ -285,7 +351,7 @@ def main():
                 config=Config(signature_version='s3v4'),
                 region_name='us-east-1'
             )
-            s3.upload_file(output_path, "gold", "governance/data_quality_report.json")
+            s3.upload_file(str(REPORT_PATH), "gold", "governance/data_quality_report.json")
             print("Report also uploaded to s3://gold/governance/data_quality_report.json")
         except Exception as e:
             print(f"Could not upload report to MinIO: {e}")

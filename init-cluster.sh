@@ -60,15 +60,15 @@ until curl -sf http://localhost:9000/minio/health/live >/dev/null 2>&1; do
 done
 echo "MinIO is ready"
 
-# Create MinIO buckets using Python (since MinIO distroless has no mc client)
+# Create MinIO buckets using Python inside spark-master container (no host boto3 dependency)
 echo "Creating MinIO buckets (bronze, silver, gold)..."
-python3 << 'PYEOF'
+docker exec spark-master python3 << 'PYEOF'
 import boto3
 from botocore.config import Config
 
 s3 = boto3.client(
     's3',
-    endpoint_url='http://localhost:9000',
+    endpoint_url='http://minio:9000',
     aws_access_key_id='minioadmin',
     aws_secret_access_key='minioadmin123',
     config=Config(signature_version='s3v4'),

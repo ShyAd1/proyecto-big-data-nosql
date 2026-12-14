@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-11T18:27:26.455004",
+  "timestamp": "2026-12-14T04:00:11.834526",
   "descriptive": {
     "yearly_trends": [
       {
@@ -188,74 +188,65 @@
     ],
     "top_rated_products": [
       {
-        "parent_asin": "B09LQ87CWY",
-        "product_title": "DA97-15765A DA97-15765C Condenser Fan Motor Assembly Compatible with Samsung Refrigerators. Part Number: DA97-12842A, DA31-00340A, DA97-12842D, AP5965200, PS11718224, EAP11718224, etc. 2 yr Warranty",
+        "parent_asin": "B00MNMZ6A2",
+        "product_title": "GE WH12X10462 Genuine OEM Capacitor for GE Washing Machines",
         "main_category": "Appliances",
-        "price": 31.52,
-        "review_count": 25,
+        "price": 38.51,
+        "review_count": 45,
         "avg_rating": 5.0,
         "rating_stddev": 0.0
       },
       {
-        "parent_asin": "B08588FR6V",
-        "product_title": "NEW Primeco 461970200692, 461970200691 Washer Door Lock Switch Compatible for Whirlpool, Kenmore Washer Made by OEM Parts Manufacturer - 1 YEAR WARRANTY",
+        "parent_asin": "B005BNM41E",
+        "product_title": "Whirlpool 35-6465 Pump",
         "main_category": "Tools & Home Improvement",
-        "price": 17.95,
-        "review_count": 21,
+        "price": 55.47,
+        "review_count": 37,
         "avg_rating": 5.0,
         "rating_stddev": 0.0
       },
       {
-        "parent_asin": "B07FP1VHQN",
-        "product_title": "6 PCS Replacement For Samsung Pin French Spring RD DA81-01346A, Spring French DA81-01345B, Refrigerator Divider Door Spring DA61-08314A",
+        "parent_asin": "B00DZUACLO",
+        "product_title": "General Electric WR23X10143 Light Switch",
         "main_category": "Tools & Home Improvement",
-        "price": 8.99,
-        "review_count": 20,
+        "price": NaN,
+        "review_count": 37,
         "avg_rating": 5.0,
         "rating_stddev": 0.0
       },
       {
-        "parent_asin": "B01KR8FDT2",
-        "product_title": "Whirlpool W10837249 Dishwasher Spray Arm, Lower Genuine Original Equipment Manufacturer (OEM) Part",
-        "main_category": "Industrial & Scientific",
-        "price": 48.78,
-        "review_count": 21,
+        "parent_asin": "B07QP8KDZF",
+        "product_title": "New Replacement QP2-4.7 Start Relay Refrigerator PTC Ohm 3 Pin Compatible with Vissani Danby Compressor",
+        "main_category": null,
+        "price": NaN,
+        "review_count": 35,
         "avg_rating": 5.0,
         "rating_stddev": 0.0
       },
       {
-        "parent_asin": "B07J1TKB8S",
-        "product_title": "Endurance Pro 3406107 Dryer Door Switch Replacement for Whirlpool, Kenmore, Sears, Maytag, Roper, Estate",
+        "parent_asin": "B008M2IP50",
+        "product_title": "Whirlpool 8283288 Dryer Door Switch with Wire",
         "main_category": "Tools & Home Improvement",
-        "price": 0.0,
-        "review_count": 28,
+        "price": 52.26,
+        "review_count": 33,
         "avg_rating": 5.0,
         "rating_stddev": 0.0
       },
       {
-        "parent_asin": "B00ECV3DB6",
-        "product_title": "Whirlpool 8563964 Hinge",
+        "parent_asin": "B08BY3ZCKV",
+        "product_title": "AC WORKS 10-50P 50-Amp 3-Prong Old Style Dryer/Range Plug to 10-30R 3-Prong Dryer Outlet (Compact)",
         "main_category": "Tools & Home Improvement",
-        "price": 13.73,
-        "review_count": 22,
+        "price": NaN,
+        "review_count": 31,
         "avg_rating": 5.0,
         "rating_stddev": 0.0
       },
       {
-        "parent_asin": "B00LGUGJW6",
-        "product_title": "GE WD22X10055 Lower Wash Arm Assembly",
+        "parent_asin": "B08FC78ZVT",
+        "product_title": "80040 Washer Agitator Dogs Replacement Kit by DR Quality Parts - Exact fit works with Whirlpool & Kenmore Washers - 285612 285770 3366877 387091 - PACK OF 4",
         "main_category": "Tools & Home Improvement",
-        "price": 0.0,
-        "review_count": 26,
-        "avg_rating": 5.0,
-        "rating_stddev": 0.0
-      },
-      {
-        "parent_asin": "B08WGKVY1J",
-        "product_title": "OEM Dishwasher Valve 00425458",
-        "main_category": "Tools & Home Improvement",
-        "price": 22.5,
-        "review_count": 21,
+        "price": 4.99,
+        "review_count": 31,
         "avg_rating": 5.0,
         "rating_stddev": 0.0
       },
@@ -269,10 +260,19 @@
         "rating_stddev": 0.0
       },
       {
-        "parent_asin": "B07TD495V9",
-        "product_title": "3406105 Door Switch Assembly by PartsBroz - Compatible with Whirlpool Dryers - Replaces WP3406105, AP6008560, 3405104, 3405105, 3406104, PS11741700, WP3406105VP",
+        "parent_asin": "B000FAKUT6",
+        "product_title": "If You Care 100-Count No. 4 Cone Brown Coffee Filters, 12-Pack (1,200 Filters in Total)",
+        "main_category": "Grocery",
+        "price": 49.99,
+        "review_count": 30,
+        "avg_rating": 5.0,
+        "rating_stddev": 0.0
+      },
+      {
+        "parent_asin": "B07HDT4DX3",
+        "product_title": "OEM Samsung Dryer Lint Filter Screen Supplied With DV42H5200EF, DV42H5200EF/A3, DV42H5200EP, DV42H5200EP/A3, DV42H5200EP/AC",
         "main_category": "Appliances",
-        "price": 0.0,
+        "price": 43.0,
         "review_count": 29,
         "avg_rating": 5.0,
         "rating_stddev": 0.0
@@ -283,7 +283,7 @@
         "parent_asin": "B00U7XFU8W",
         "product_title": "Maytag MVWB835DW Bravos XL 5.3 Cu. Ft. White Top Load Washer",
         "main_category": "Appliances",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 41,
         "avg_rating": 1.024390243902439,
         "rating_stddev": 0.15617376188860607
@@ -292,7 +292,7 @@
         "parent_asin": "B00U7XFKNW",
         "product_title": "Whirlpool WTW5000DW 4.3 Cu. Ft. Cabrio HE Top Load Washer with Low-Profile Impe, White",
         "main_category": "Appliances",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 54,
         "avg_rating": 1.1851851851851851,
         "rating_stddev": 0.585164839671439
@@ -301,7 +301,7 @@
         "parent_asin": "B003GX5EY0",
         "product_title": "Samsung DMT300RFS 24\" Stainless Steel Built-In Full Console Dishwasher - Energy Star",
         "main_category": "Amazon Home",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 32,
         "avg_rating": 1.1875,
         "rating_stddev": 0.7378040652569471
@@ -310,7 +310,7 @@
         "parent_asin": "B07C31KPQS",
         "product_title": "Ice Cube Maker Genie - The Revolutionary Space Saving Ice Cube Maker by AMZT",
         "main_category": "Amazon Home",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 63,
         "avg_rating": 1.2063492063492063,
         "rating_stddev": 0.5999658635109103
@@ -319,7 +319,7 @@
         "parent_asin": "B002ACHJF0",
         "product_title": "Maytag Centennial Series MVWC6ESWW 27 4 cu. Ft. Top-Load Washer -White",
         "main_category": "Appliances",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 68,
         "avg_rating": 1.2352941176470589,
         "rating_stddev": 0.7554310237253117
@@ -328,7 +328,7 @@
         "parent_asin": "B004ORS3B8",
         "product_title": "Maytag MDB7749AWB",
         "main_category": "Amazon Home",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 25,
         "avg_rating": 1.24,
         "rating_stddev": 0.8306623862918074
@@ -337,7 +337,7 @@
         "parent_asin": "B00U7XEYRK",
         "product_title": "Maytag MVWX655DW Bravos 4.3 Cu. Ft. White Top Load Washer",
         "main_category": "Industrial & Scientific",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 60,
         "avg_rating": 1.25,
         "rating_stddev": 0.8949008088202394
@@ -346,7 +346,7 @@
         "parent_asin": "B0030LZBFA",
         "product_title": "Whirlpool Duet Steam WFW9750WW 27 Front Load Washer 4.5 cu. ft. Capacity - White",
         "main_category": "Appliances",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 47,
         "avg_rating": 1.2553191489361701,
         "rating_stddev": 0.7061249152449549
@@ -355,7 +355,7 @@
         "parent_asin": "B004DD9N0I",
         "product_title": "Kitchenaid KUDC10FXSS Classic Series Dishwasher",
         "main_category": "Appliances",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 23,
         "avg_rating": 1.2608695652173914,
         "rating_stddev": 0.8643121965600912
@@ -364,7 +364,7 @@
         "parent_asin": "B005KT4LK6",
         "product_title": "Whirlpool WTW8800YW Cabrio 4.6 Cu. Ft. White Top Load Washer - Energy Star",
         "main_category": "Appliances",
-        "price": 0.0,
+        "price": NaN,
         "review_count": 112,
         "avg_rating": 1.2767857142857142,
         "rating_stddev": 0.8720879101543165
@@ -389,123 +389,123 @@
     "negative_review_keywords": [
       {
         "word": "one",
-        "frequency": 70816.0
+        "frequency": 71119
       },
       {
         "word": "water",
-        "frequency": 65516.0
+        "frequency": 65687
       },
       {
         "word": "filter",
-        "frequency": 53745.0
+        "frequency": 53866
       },
       {
         "word": "get",
-        "frequency": 43941.0
+        "frequency": 44005
+      },
+      {
+        "word": "",
+        "frequency": 43569
       },
       {
         "word": "ice",
-        "frequency": 41124.0
-      },
-      {
-        "word": "/><br",
-        "frequency": 41079.0
+        "frequency": 41241
       },
       {
         "word": "fit",
-        "frequency": 40109.0
+        "frequency": 40198
       },
       {
         "word": "like",
-        "frequency": 38851.0
+        "frequency": 38933
       },
       {
         "word": "product",
-        "frequency": 38722.0
+        "frequency": 38887
       },
       {
         "word": "work",
-        "frequency": 33068.0
+        "frequency": 33140
       },
       {
         "word": "buy",
-        "frequency": 32021.0
+        "frequency": 32229
       },
       {
         "word": "even",
-        "frequency": 31175.0
+        "frequency": 31348
       },
       {
         "word": "coffee",
-        "frequency": 30775.0
+        "frequency": 30849
       },
       {
         "word": "bought",
-        "frequency": 30669.0
-      },
-      {
-        "word": "use",
-        "frequency": 29094.0
+        "frequency": 30835
       },
       {
         "word": "it.",
-        "frequency": 28252.0
+        "frequency": 30055
+      },
+      {
+        "word": "use",
+        "frequency": 29186
       },
       {
         "word": "time",
-        "frequency": 28067.0
+        "frequency": 28150
       },
       {
         "word": "part",
-        "frequency": 25815.0
+        "frequency": 25887
       },
       {
         "word": "new",
-        "frequency": 25487.0
+        "frequency": 25545
       },
       {
         "word": "2",
-        "frequency": 25152.0
+        "frequency": 25261
       },
       {
         "word": "back",
-        "frequency": 25012.0
+        "frequency": 25088
       },
       {
         "word": "machine",
-        "frequency": 24053.0
+        "frequency": 24113
       },
       {
         "word": "months",
-        "frequency": 23980.0
+        "frequency": 24054
       },
       {
         "word": "first",
-        "frequency": 23423.0
+        "frequency": 23658
       },
       {
         "word": "return",
-        "frequency": 22669.0
+        "frequency": 22732
       },
       {
         "word": "two",
-        "frequency": 22476.0
+        "frequency": 22576
       },
       {
         "word": "filters",
-        "frequency": 21351.0
+        "frequency": 21397
       },
       {
         "word": "make",
-        "frequency": 20634.0
+        "frequency": 20685
       },
       {
         "word": "worked",
-        "frequency": 20537.0
+        "frequency": 20610
       },
       {
         "word": "good",
-        "frequency": 20374.0
+        "frequency": 20553
       }
     ],
     "review_length_stats": [
@@ -571,15 +571,15 @@
       }
     ],
     "correlations": {
-      "text_length_vs_rating": -0.1452716783622834,
-      "text_length_vs_helpful_votes": 0.1918338789309079,
-      "rating_vs_helpful_votes": -0.028317428886181124
+      "text_length_vs_rating": -0.14527167836227933,
+      "text_length_vs_helpful_votes": 0.1918338789309065,
+      "rating_vs_helpful_votes": -0.028317428886180468
     },
     "sentiment_model": {
-      "accuracy": 0.9184951647770107,
-      "f1_score": 0.9141085520619749,
-      "train_size": 1602383,
-      "test_size": 400602
+      "accuracy": 0.9189512929162861,
+      "f1_score": 0.9146415936085855,
+      "train_size": 1602263,
+      "test_size": 400722
     }
   },
   "anomalies": {
@@ -621,6 +621,15 @@
         "max_rating": 5.0
       },
       {
+        "parent_asin": "B07F8GW1V6",
+        "product_title": "JETERY NSF/ANSI-42 Certified GE MWF Refrigerator Water Filter Replacement, Smartwater Fridge Cartridge Compatible for GE MWFA, MWFP, GWF, GWFA, GWF06, 46-9991,Pack of 2",
+        "review_count": 11,
+        "avg_rating": 3.1818181818181817,
+        "rating_stddev": 2.088931871468374,
+        "min_rating": 1.0,
+        "max_rating": 5.0
+      },
+      {
         "parent_asin": "B08KT34M7J",
         "product_title": "Ecumfy W10006355 WPW10006355 Shift Actuator Compatible with Whirlpool Washing Machine Replaces AP6014711 PS11747977 1719787",
         "review_count": 11,
@@ -630,17 +639,8 @@
         "max_rating": 5.0
       },
       {
-        "parent_asin": "B08RBXGD38",
-        "product_title": "MBF618448 PBT-GF30 Washer Rotor Hub Assembly Compatible With LG Washing for 4413EA1002B 4413ER1001C 4413ER1002F 4413ER1003B",
-        "review_count": 12,
-        "avg_rating": 3.0,
-        "rating_stddev": 2.088931871468374,
-        "min_rating": 1.0,
-        "max_rating": 5.0
-      },
-      {
-        "parent_asin": "B07QMTCS1R",
-        "product_title": "LG TCA36411702 Genuine OEM Compressor for LG Refrigerators",
+        "parent_asin": "B07QCQHSG2",
+        "product_title": "Edgewater Parts WPW10730972 Washer Water Pump Compatible With Whirlpool Washer Fits Model# (CET, CGT, CHW, IFW, MAH, MHN, MHW, MLE, MLG, NFW, WFW, YWF)",
         "review_count": 11,
         "avg_rating": 3.1818181818181817,
         "rating_stddev": 2.088931871468374,
@@ -666,68 +666,127 @@
         "max_rating": 5.0
       },
       {
-        "parent_asin": "B07F8GW1V6",
-        "product_title": "JETERY NSF/ANSI-42 Certified GE MWF Refrigerator Water Filter Replacement, Smartwater Fridge Cartridge Compatible for GE MWFA, MWFP, GWF, GWFA, GWF06, 46-9991,Pack of 2",
-        "review_count": 11,
-        "avg_rating": 3.1818181818181817,
+        "parent_asin": "B08RBXGD38",
+        "product_title": "MBF618448 PBT-GF30 Washer Rotor Hub Assembly Compatible With LG Washing for 4413EA1002B 4413ER1001C 4413ER1002F 4413ER1003B",
+        "review_count": 12,
+        "avg_rating": 3.0,
         "rating_stddev": 2.088931871468374,
         "min_rating": 1.0,
         "max_rating": 5.0
       }
     ],
     "temporal_anomalies": [],
-    "heavy_single_day_users": [],
+    "heavy_single_day_users": [
+      {
+        "user_id_hash": "79ee0db763c0ae321c03777c9bb4ab8e5695e5d463818eb4eb8b96f584dbfdee",
+        "day_date": "2019-05-12",
+        "daily_count": 48
+      },
+      {
+        "user_id_hash": "b4f684fa31fc6110f3596ee986f0b76578d74c20c279a22e9187511cd8e98507",
+        "day_date": "2018-10-27",
+        "daily_count": 38
+      },
+      {
+        "user_id_hash": "4a0387870432ad5b30a1ccd7f0fd18518eae2e9cddbdcaa5a9dfc167951ee47a",
+        "day_date": "2019-10-05",
+        "daily_count": 37
+      },
+      {
+        "user_id_hash": "af8a4469f87420f856662a9f58e7fb53942e04810d25c0ca7e7ca5739607ce1c",
+        "day_date": "2017-06-14",
+        "daily_count": 30
+      },
+      {
+        "user_id_hash": "d4b635d18e920ed2455200a2296d89f49a46c7b03baa3e939c11a3f35c9457ef",
+        "day_date": "2021-04-08",
+        "daily_count": 26
+      },
+      {
+        "user_id_hash": "dc9628914dc2a1d9295a9b8674c7e7af37fbbac408fed2bc4a3c6bdb593a4519",
+        "day_date": "2021-02-18",
+        "daily_count": 23
+      },
+      {
+        "user_id_hash": "06b384936e15a292c603953a7b6887514fd0981909a84cc3e73c8a2f3203437a",
+        "day_date": "2018-08-01",
+        "daily_count": 23
+      },
+      {
+        "user_id_hash": "a5c50c62703008e03786e94578d8183d3c0ad524c9cb626e558a8911033571a3",
+        "day_date": "2016-07-15",
+        "daily_count": 22
+      },
+      {
+        "user_id_hash": "8f4213d24b27d25fa03277d6616962d2412ffe84f6fc3821a374624d791e8618",
+        "day_date": "2022-12-07",
+        "daily_count": 21
+      },
+      {
+        "user_id_hash": "74df40ed89815b76ddd51c56144afc595cef168f7491c0586b5bf68393d029fe",
+        "day_date": "2016-02-10",
+        "daily_count": 21
+      },
+      {
+        "user_id_hash": "401e8ce038c5add53b3c6481c63243f6f9c15a8e4314b407eef0bb91c34999f4",
+        "day_date": "2018-02-26",
+        "daily_count": 20
+      },
+      {
+        "user_id_hash": "0c10aa50e1f9a9ac80179860f770c48d835b5b96ee6031a84b811963bb4f971a",
+        "day_date": "2015-07-11",
+        "daily_count": 20
+      },
+      {
+        "user_id_hash": "3aa92cc2e5e35f87c353abc280c2f3fea183740c7e0317f3fdb310c0d969ec8c",
+        "day_date": "2015-11-06",
+        "daily_count": 18
+      },
+      {
+        "user_id_hash": "a0b670d78f764b3949ed3b96e14ff03a0556c1382f26552d1a57ccc19c1a73b8",
+        "day_date": "2020-01-16",
+        "daily_count": 18
+      },
+      {
+        "user_id_hash": "80b7fb551911dfb7b586a3310ff324b1c29511cac3f165beb9f61b4ff01f12c4",
+        "day_date": "2021-08-05",
+        "daily_count": 17
+      },
+      {
+        "user_id_hash": "77690748a4c3bd333080d1423569e40b89fd8b82e99f68017e3973c70b21c26d",
+        "day_date": "2020-02-15",
+        "daily_count": 17
+      },
+      {
+        "user_id_hash": "0a29a1c5e9b7595c0af9da8edd475d5d7caa3e7623ffc7d30096879331ba3c91",
+        "day_date": "2014-09-29",
+        "daily_count": 17
+      },
+      {
+        "user_id_hash": "8ee32d6044a3e0db32670bb4bd07fc7d1060365656ad6fd728c7eb44d177a1ed",
+        "day_date": "2019-12-08",
+        "daily_count": 16
+      },
+      {
+        "user_id_hash": "94a9b75b26d9366f80f24494e473aab2a4ea906447ef4291e06c8d6d94f94e57",
+        "day_date": "2020-03-05",
+        "daily_count": 16
+      },
+      {
+        "user_id_hash": "4566565ba147a471cf304375beceb8fb6567c2ba2562a2ad80cebc9cac2c61b2",
+        "day_date": "2020-08-26",
+        "daily_count": 16
+      }
+    ],
     "short_positive_reviews": [
       {
-        "parent_asin": "B000DZFTC6",
+        "parent_asin": "B075XQRXCF",
         "rating": 4.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B000XTJRRA",
-        "rating": 5.0,
-        "text_len": 0,
-        "text_clean": ""
-      },
-      {
-        "parent_asin": "B0BBYGZMTT",
-        "rating": 5.0,
-        "text_len": 0,
-        "text_clean": ""
-      },
-      {
-        "parent_asin": "B07WTXWC32",
-        "rating": 5.0,
-        "text_len": 0,
-        "text_clean": ""
-      },
-      {
-        "parent_asin": "B09B9HJPZ2",
-        "rating": 5.0,
-        "text_len": 0,
-        "text_clean": ""
-      },
-      {
-        "parent_asin": "B0B2W8DNJ6",
-        "rating": 5.0,
-        "text_len": 0,
-        "text_clean": ""
-      },
-      {
-        "parent_asin": "B095SPVWB9",
-        "rating": 5.0,
-        "text_len": 0,
-        "text_clean": ""
-      },
-      {
-        "parent_asin": "B0B6BTY769",
-        "rating": 5.0,
-        "text_len": 0,
-        "text_clean": ""
-      },
-      {
-        "parent_asin": "B01ALBMIEI",
+        "parent_asin": "B07SDQG31W",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
@@ -739,61 +798,103 @@
         "text_clean": ""
       },
       {
-        "parent_asin": "B0BBYGZMTT",
+        "parent_asin": "B00L4GFZPO",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B0B74156HV",
+        "parent_asin": "B07JHBPYKZ",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B0BSLPZCBT",
+        "parent_asin": "B07T3Q4WQY",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B01KYGAUTU",
+        "parent_asin": "B083PWDFTS",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B07J6HZZDK",
+        "parent_asin": "B0B28P5NQB",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B07VDX3W4J",
+        "parent_asin": "B09N8RVF7R",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B0BFB8YYD1",
+        "parent_asin": "B086TWH734",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B0169O35NO",
+        "parent_asin": "B07FRPW55G",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B0BBYGZMTT",
+        "parent_asin": "B0BP4W4TN1",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
       },
       {
-        "parent_asin": "B0BBQ67F47",
+        "parent_asin": "B0BW9B4YZL",
+        "rating": 5.0,
+        "text_len": 0,
+        "text_clean": ""
+      },
+      {
+        "parent_asin": "B089D3F64D",
+        "rating": 5.0,
+        "text_len": 0,
+        "text_clean": ""
+      },
+      {
+        "parent_asin": "B000XTJRRA",
+        "rating": 5.0,
+        "text_len": 0,
+        "text_clean": ""
+      },
+      {
+        "parent_asin": "B0BS6H2WL5",
+        "rating": 5.0,
+        "text_len": 0,
+        "text_clean": ""
+      },
+      {
+        "parent_asin": "B01ALBMIEI",
+        "rating": 5.0,
+        "text_len": 0,
+        "text_clean": ""
+      },
+      {
+        "parent_asin": "B08DL7XGBR",
+        "rating": 5.0,
+        "text_len": 0,
+        "text_clean": ""
+      },
+      {
+        "parent_asin": "B07KZVQKXL",
+        "rating": 5.0,
+        "text_len": 0,
+        "text_clean": ""
+      },
+      {
+        "parent_asin": "B07MZ847HQ",
         "rating": 5.0,
         "text_len": 0,
         "text_clean": ""
@@ -801,46 +902,47 @@
     ]
   },
   "clustering": {
+    "silhouette_score": 0.5053989371213847,
     "product_clusters": [
       {
         "prediction": 0,
-        "product_count": 9556,
-        "avg_reviews": 60.653097530347424,
-        "avg_rating": 3.5818146990651996,
-        "avg_rating_stddev": 1.6035727303154899,
-        "avg_review_length": 237.45694578574916,
-        "avg_verified": 56.993093344495605,
-        "avg_price": 59.9270165341148
+        "product_count": 11817,
+        "avg_reviews": 70.43488194973344,
+        "avg_rating": 4.628041074479931,
+        "avg_rating_stddev": 0.868119725239807,
+        "avg_review_length": 140.14605003482524,
+        "avg_verified": 68.36794448675637,
+        "avg_price": 29.98765253448427
       },
       {
         "prediction": 1,
+        "product_count": 10689,
+        "avg_reviews": 66.3966694732903,
+        "avg_rating": 3.7456840565561045,
+        "avg_rating_stddev": 1.572668629344297,
+        "avg_review_length": 184.86790218441277,
+        "avg_verified": 63.81317242024511,
+        "avg_price": 47.068784731967575
+      },
+      {
+        "prediction": 2,
         "product_count": 111,
         "avg_reviews": 3202.981981981982,
         "avg_rating": 4.298867215441237,
-        "avg_rating_stddev": 1.245817115052437,
-        "avg_review_length": 162.52367096927966,
+        "avg_rating_stddev": 1.2458171150524373,
+        "avg_review_length": 162.5236709692797,
         "avg_verified": 3112.90990990991,
         "avg_price": 35.817837837837835
       },
       {
-        "prediction": 2,
-        "product_count": 13681,
-        "avg_reviews": 72.28652876251736,
-        "avg_rating": 4.57446057450038,
-        "avg_rating_stddev": 0.9381563816723225,
-        "avg_review_length": 138.62771852271177,
-        "avg_verified": 70.23075798552738,
-        "avg_price": 29.627220963379965
-      },
-      {
         "prediction": 3,
-        "product_count": 6,
-        "avg_reviews": 16.0,
-        "avg_rating": 3.2683150183150182,
-        "avg_rating_stddev": 1.711061866987228,
-        "avg_review_length": 463.00280830280826,
-        "avg_verified": 10.166666666666666,
-        "avg_price": 63.33166666666667
+        "product_count": 737,
+        "avg_reviews": 36.10040705563094,
+        "avg_rating": 2.854067864937696,
+        "avg_rating_stddev": 1.4926717334271349,
+        "avg_review_length": 727.711707160024,
+        "avg_verified": 21.046132971506104,
+        "avg_price": 164.03017639077336
       }
     ]
   }

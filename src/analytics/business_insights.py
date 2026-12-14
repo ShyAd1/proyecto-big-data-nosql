@@ -22,7 +22,7 @@ from pyspark.sql.functions import (
     col, count, avg, min as spark_min, max as spark_max,
     stddev, sum as spark_sum, when, year, month, dayofmonth,
     length, split, size, lower, regexp_replace, desc, asc,
-    row_number, collect_list, concat_ws, udf, lit
+    row_number, collect_list, concat_ws, udf, lit, to_date
 )
 from pyspark.sql.types import ArrayType, StringType, DoubleType
 from pyspark.sql.window import Window
@@ -30,14 +30,15 @@ from pyspark.sql.window import Window
 from pyspark.ml.feature import Tokenizer, StopWordsRemover, HashingTF, IDF, CountVectorizer
 from pyspark.ml.clustering import KMeans, BisectingKMeans
 from pyspark.ml.classification import LogisticRegression
-from pyspark.ml.evaluation import MulticlassClassificationEvaluator
+from pyspark.ml.evaluation import MulticlassClassificationEvaluator, ClusteringEvaluator
 from pyspark.ml import Pipeline
 
 # Add src to path for shared config
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from config import MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY, SILVER_BUCKET, GOLD_BUCKET
 
-RESULTS_DIR = "/app/docs/results"
+# Use relative path with auto-detection for Docker/Host
+RESULTS_DIR = str(Path(__file__).resolve().parents[2] / "docs" / "results")
 
 
 def create_spark_session():
@@ -141,20 +142,23 @@ def descriptive_analysis(silver_df):
         stddev("rating").alias("rating_stddev")
     ).filter(col("review_count") >= 20)
 
-    top_products = product_ratings.orderBy(desc("avg_rating")).limit(10).toPandas()
-    bottom_products = product_ratings.orderBy(asc("avg_rating")).limit(10).toPandas()
+    # Tiebreaker: avg_rating desc, then review_count desc
+    top_products = product_ratings.orderBy(desc("avg_rating"), desc("review_count")).limit(10).toPandas()
+    bottom_products = product_ratings.orderBy(asc("avg_rating"), asc("review_count")).limit(10).toPandas()
 
     results['top_rated_products'] = top_products.to_dict('records')
     results['bottom_rated_products'] = bottom_products.to_dict('records')
 
-    # Plot: Top/Bottom products
+    # Plot: Top/Bottom products with (n=review_count) in labels
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
 
     # Top
     y_pos = range(len(top_products))
     ax1.barh(y_pos, top_products['avg_rating'], color='#27AE60', alpha=0.8)
     ax1.set_yticks(y_pos)
-    ax1.set_yticklabels([f"{t[:40]}..." if len(t) > 40 else t for t in top_products['product_title']], fontsize=8)
+    top_labels = [f"{t[:35]}... (n={int(r)})" if len(t) > 35 else f"{t} (n={int(r)})"
+                  for t, r in zip(top_products['product_title'], top_products['review_count'])]
+    ax1.set_yticklabels(top_labels, fontsize=8)
     ax1.set_xlabel('Average Rating')
     ax1.set_title('Top 10 Rated Products (min 20 reviews)')
     ax1.set_xlim(3.5, 5.0)
@@ -165,7 +169,9 @@ def descriptive_analysis(silver_df):
     y_pos = range(len(bottom_products))
     ax2.barh(y_pos, bottom_products['avg_rating'], color='#E74C3C', alpha=0.8)
     ax2.set_yticks(y_pos)
-    ax2.set_yticklabels([f"{t[:40]}..." if len(t) > 40 else t for t in bottom_products['product_title']], fontsize=8)
+    bottom_labels = [f"{t[:35]}... (n={int(r)})" if len(t) > 35 else f"{t} (n={int(r)})"
+                     for t, r in zip(bottom_products['product_title'], bottom_products['review_count'])]
+    ax2.set_yticklabels(bottom_labels, fontsize=8)
     ax2.set_xlabel('Average Rating')
     ax2.set_title('Bottom 10 Rated Products (min 20 reviews)')
     ax2.set_xlim(1.0, 3.5)
@@ -197,13 +203,17 @@ def nlp_analysis(silver_df):
 
     # 2.1 Negative reviews (rating <= 2) - keyword extraction
     print("\n2.1 Extracting keywords from negative reviews...")
-    negative_reviews = silver_df.filter(col("rating") <= 2).select("text_clean", "parent_asin", "rating")
+    # Clean HTML tags and extra whitespace before tokenizing
+    negative_reviews = silver_df.filter(col("rating") <= 2).select(
+        regexp_replace(col("text_clean"), r"<[^>]+>", " ").alias("text_clean_html"),
+        "parent_asin", "rating"
+    )
     neg_count = negative_reviews.count()
     print(f"  Negative reviews (rating <= 2): {neg_count}")
 
     if neg_count > 0:
-        # Tokenize and remove stopwords
-        tokenizer = Tokenizer(inputCol="text_clean", outputCol="words")
+        # Tokenize, remove stopwords, and filter short tokens (length > 2)
+        tokenizer = Tokenizer(inputCol="text_clean_html", outputCol="words")
         remover = StopWordsRemover(inputCol="words", outputCol="filtered_words")
         cv = CountVectorizer(inputCol="filtered_words", outputCol="features", vocabSize=500, minDF=5)
 
@@ -211,29 +221,30 @@ def nlp_analysis(silver_df):
         model = pipeline.fit(negative_reviews)
         vocab = model.stages[-1].vocabulary
 
-        # Get term frequencies
+        # Get term frequencies using distributed computation (avoid collect of dense vectors)
         tf_df = model.transform(negative_reviews)
-        tf_array = tf_df.select("features").rdd.map(lambda r: r.features.toArray()).collect()
-        if tf_array:
-            tf_sum = np.sum(tf_array, axis=0)
-            word_freq = list(zip(vocab, tf_sum))
-            word_freq.sort(key=lambda x: x[1], reverse=True)
-            top_keywords = word_freq[:30]
-            results['negative_review_keywords'] = [{"word": w, "frequency": float(f)} for w, f in top_keywords]
+        from pyspark.sql.functions import explode
+        word_counts = tf_df.select(explode("filtered_words").alias("word")) \
+            .groupBy("word").count() \
+            .orderBy(desc("count")) \
+            .limit(30)
+        top_keywords = word_counts.collect()
+        results['negative_review_keywords'] = [{"word": row.word, "frequency": int(row['count'])} for row in top_keywords]
 
-            # Plot: Top keywords in negative reviews
-            fig, ax = plt.subplots(figsize=(10, 8))
-            words, freqs = zip(*top_keywords[:20])
-            y_pos = range(len(words))
-            ax.barh(y_pos, freqs, color='#E74C3C', alpha=0.8)
-            ax.set_yticks(y_pos)
-            ax.set_yticklabels(words, fontsize=10)
-            ax.set_xlabel('Frequency')
-            ax.set_title('Top 20 Keywords in Negative Reviews (Rating ≤ 2)')
-            ax.invert_yaxis()
-            ax.grid(axis='x', alpha=0.3)
-            plt.tight_layout()
-            save_plot(fig, 'negative_keywords.png')
+        # Plot: Top keywords in negative reviews
+        fig, ax = plt.subplots(figsize=(10, 8))
+        words = [row.word for row in top_keywords[:20]]
+        freqs = [int(row['count']) for row in top_keywords[:20]]
+        y_pos = range(len(words))
+        ax.barh(y_pos, freqs, color='#E74C3C', alpha=0.8)
+        ax.set_yticks(y_pos)
+        ax.set_yticklabels(words, fontsize=10)
+        ax.set_xlabel('Frequency')
+        ax.set_title('Top 20 Keywords in Negative Reviews (Rating ≤ 2)')
+        ax.invert_yaxis()
+        ax.grid(axis='x', alpha=0.3)
+        plt.tight_layout()
+        save_plot(fig, 'negative_keywords.png')
 
     # 2.2 Review length vs verified purchase vs rating
     print("\n2.2 Review length analysis...")
@@ -258,16 +269,14 @@ def nlp_analysis(silver_df):
     plt.tight_layout()
     save_plot(fig, 'review_length_by_rating.png')
 
-    # 2.3 Correlation: text length vs rating
+    # 2.3 Correlation: text length vs rating (using distributed stat.corr)
     print("\n2.3 Correlation analysis...")
-    corr_df = silver_df.withColumn("text_len", length(col("text_clean"))) \
-        .select("text_len", "rating", "verified_purchase", "helpful_vote") \
-        .toPandas()
+    silver_with_len = silver_df.withColumn("text_len", length(col("text_clean")))
 
     correlations = {
-        'text_length_vs_rating': corr_df['text_len'].corr(corr_df['rating']),
-        'text_length_vs_helpful_votes': corr_df['text_len'].corr(corr_df['helpful_vote']),
-        'rating_vs_helpful_votes': corr_df['rating'].corr(corr_df['helpful_vote'])
+        'text_length_vs_rating': silver_with_len.stat.corr("text_len", "rating"),
+        'text_length_vs_helpful_votes': silver_with_len.stat.corr("text_len", "helpful_vote"),
+        'rating_vs_helpful_votes': silver_df.stat.corr("rating", "helpful_vote")
     }
     results['correlations'] = correlations
     print(f"  Text length vs Rating: {correlations['text_length_vs_rating']:.4f}")
@@ -357,9 +366,9 @@ def anomaly_detection(silver_df):
 
     # 3.2 Temporal anomalies - unusual spikes in review volume
     print("\n3.2 Temporal volume spikes...")
-    daily_counts = silver_df.groupBy("review_date").agg(count("*").alias("daily_reviews")).orderBy("review_date")
+    daily_counts = silver_df.groupBy(to_date(col("review_date")).alias("day_date")).agg(count("*").alias("daily_reviews")).orderBy("day_date")
     daily_pd = daily_counts.toPandas()
-    daily_pd['review_date'] = pd.to_datetime(daily_pd['review_date'])
+    daily_pd['day_date'] = pd.to_datetime(daily_pd['day_date'])
 
     # Calculate rolling statistics
     daily_pd['rolling_mean'] = daily_pd['daily_reviews'].rolling(window=7, center=True).mean()
@@ -373,10 +382,10 @@ def anomaly_detection(silver_df):
 
     # Plot: Daily review volume with anomalies
     fig, ax = plt.subplots(figsize=(14, 5))
-    ax.plot(daily_pd['review_date'], daily_pd['daily_reviews'], color='#2E86AB', alpha=0.6, label='Daily Reviews')
-    ax.plot(daily_pd['review_date'], daily_pd['rolling_mean'], color='#A23B72', linewidth=1.5, label='7-Day Rolling Mean')
+    ax.plot(daily_pd['day_date'], daily_pd['daily_reviews'], color='#2E86AB', alpha=0.6, label='Daily Reviews')
+    ax.plot(daily_pd['day_date'], daily_pd['rolling_mean'], color='#A23B72', linewidth=1.5, label='7-Day Rolling Mean')
     if len(anomalies) > 0:
-        ax.scatter(anomalies['review_date'], anomalies['daily_reviews'], color='#E74C3C', s=50, zorder=5, label='Anomalies (|z|>3)')
+        ax.scatter(anomalies['day_date'], anomalies['daily_reviews'], color='#E74C3C', s=50, zorder=5, label='Anomalies (|z|>3)')
     ax.set_title('Daily Review Volume with Anomaly Detection')
     ax.set_xlabel('Date')
     ax.set_ylabel('Number of Reviews')
@@ -396,7 +405,7 @@ def anomaly_detection(silver_df):
     ).filter(col("total_reviews") >= 5)
 
     # Users with many reviews in single day
-    user_daily = silver_df.groupBy("user_id_hash", "review_date").agg(count("*").alias("daily_count"))
+    user_daily = silver_df.groupBy("user_id_hash", to_date(col("review_date")).alias("day_date")).agg(count("*").alias("daily_count"))
     heavy_users = user_daily.filter(col("daily_count") > 10).orderBy(desc("daily_count")).limit(20).toPandas()
     results['heavy_single_day_users'] = heavy_users.to_dict('records')
     print(f"  Users with >10 reviews in a single day: {len(heavy_users)}")
@@ -430,6 +439,10 @@ def clustering_analysis(silver_df):
         avg("helpful_vote").alias("avg_helpful_votes")
     ).filter(col("review_count") >= 10).fillna(0)
 
+    num_products_segmented = product_features.count()
+    total_products = silver_df.select("parent_asin").distinct().count()
+    print(f"  Products with review_count >= 10: {num_products_segmented} (out of {total_products} total)")
+
     # Prepare features for KMeans
     from pyspark.ml.feature import VectorAssembler, StandardScaler
     feature_cols = ["review_count", "avg_rating", "rating_stddev", "avg_review_length", "verified_count", "avg_helpful_votes"]
@@ -444,6 +457,12 @@ def clustering_analysis(silver_df):
     kmeans = KMeans(featuresCol="features", k=4, seed=42, maxIter=50)
     kmeans_model = kmeans.fit(scaled_data)
     clustered = kmeans_model.transform(scaled_data)
+
+    # Compute Silhouette score
+    evaluator = ClusteringEvaluator(predictionCol="prediction", featuresCol="features", metricName="silhouette", distanceMeasure="squaredEuclidean")
+    silhouette_score = evaluator.evaluate(clustered)
+    print(f"  Silhouette Score: {silhouette_score:.4f}")
+    results['silhouette_score'] = float(silhouette_score)
 
     # Analyze clusters
     cluster_summary = clustered.groupBy("prediction").agg(
@@ -472,6 +491,7 @@ def clustering_analysis(silver_df):
         ax.set_title(title)
         ax.set_xlabel('Cluster')
         ax.set_ylabel(metric)
+        ax.set_xticks([0, 1, 2, 3])
         ax.grid(axis='y', alpha=0.3)
 
     plt.tight_layout()
