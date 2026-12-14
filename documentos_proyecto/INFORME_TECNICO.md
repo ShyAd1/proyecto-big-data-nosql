@@ -1,6 +1,6 @@
 # Informe Técnico - Ecosistema de Analítica Amazon Reviews 2023 (Appliances)
 
-**Fecha**: 2024-12-08 | **Versión**: 1.0 | **Autor**: Adair Hernandez
+**Fecha**: Diciembre 2026 | **Versión**: 2.0 | **Equipo**: Kitzia María Araujo Pérez, Adair Hernández Valdivia, Luis Axel Zarate Lozano (Grupo: 7BM1)
 
 ---
 
@@ -64,6 +64,8 @@ timestamp, helpful_vote, verified_purchase, review_date, year, month, day
 ```
 **Reglas aplicadas**: nulos eliminados en claves, rating ∈ [1,5], deduplicación `(user_id_hash, parent_asin, timestamp)`, anonimización `user_id → SHA-256`.
 
+**Resultado**: 2,105,948 reviews limpias (Silver)
+
 #### Gold (Analytics - 5 tablas Parquet)
 | Tabla | Granularidad | Métricas clave |
 |-------|--------------|----------------|
@@ -74,7 +76,7 @@ timestamp, helpful_vote, verified_purchase, review_date, year, month, day
 | `top_products` | Producto (top 100, min 10 reviews) | review_count, avg_rating |
 
 #### MongoDB (`bigdata_amazon.appliances_analytics`)
-Un documento por review con metadata embebida. Índices: `parent_asin`, `year`, `rating`.
+Un documento por review con metadata embebida. Índices: `parent_asin`, `year`, `rating`, `verified_purchase`.
 
 ### 2.2 Elección NoSQL: MongoDB vs Alternativas
 
@@ -105,15 +107,18 @@ Un documento por review con metadata embebida. Índices: `parent_asin`, `year`, 
 ### 3.2 Transformación (`src/etl/etl.py`)
 ```python
 spark = SparkSession.builder \
+    .appName("AmazonReviewsETL") \
     .config("spark.jars.packages",
         "hadoop-aws:3.3.4,aws-java-sdk-bundle:1.12.480,mongo-spark-connector:10.3.0") \
     .config("spark.hadoop.fs.s3a.endpoint", "http://minio:9000") \
     .config("spark.hadoop.fs.s3a.path.style.access", "true") \
+    .config("spark.mongodb.write.connection.uri", "mongodb://mongo1:27017,mongo2:27017,mongo3:27017/?replicaSet=rs0") \
+    .master("spark://spark-master:7077") \
     .getOrCreate()
 
 # Limpieza: dropna(claves), filter(rating 1-5), dropDuplicates, sha2(user_id,256)
 # Join: reviews ⟕ meta ON parent_asin (left - preserva todas reviews)
-# Escritura Silver: partitionBy("year", "rating") → Parquet
+# Escritura Silver: partitionBy("year", "rating") → Parquet (762 particiones)
 # Gold: 5 groupBy/agg → Parquet overwrite
 # MongoDB: write.format("mongodb").mode("overwrite").save()
 ```
@@ -139,6 +144,7 @@ spark-master/worker:
 - Lineage columna a columna (ej. `gold.avg_rating ← silver.rating ← bronze.rating ← UCSD`)
 
 ### 4.2 Calidad de Datos (`governance/data_quality_checks.py`)
+
 | Categoría | Checks | Umbral |
 |-----------|--------|--------|
 | **Completitud** | Nulls en `parent_asin`, `user_id_hash`, `rating`, `review_date`, `year` | 0 nulls |
@@ -147,7 +153,7 @@ spark-master/worker:
 | **Consistencia** | `year(review_date) == year`, `product_title` presente si `parent_asin` | 0 inconsistencias |
 | **Integridad referencial** | Reviews sin metadata (left join) | Warning only |
 
-**Reporte**: `gold/governance/data_quality_report.json` con timestamp, resumen PASS/FAIL/WARN, detalles por check.
+**Reporte**: `documentos_proyecto/results/data_quality_report.json` con timestamp, resumen PASS/FAIL/WARN, detalles por check.
 
 ### 4.3 Linaje y Seguridad (`governance/lineage_and_security.md`)
 - Grafo completo fuente→consumo con transformaciones intermedias
@@ -167,7 +173,7 @@ spark-master/worker:
 - **Verified purchase**: Comparativa rating medio y longitud texto (verified vs no)
 
 ### 5.2 NLP / Análisis Texto (Spark MLlib)
-- **Keywords reviews negativas** (rating ≤ 2): CountVectorizer + top 30 términos (gráfico)
+- **Keywords reviews negativas** (rating ≤ 2): CountVectorizer + top 30 términos (gráfico) - *ya sin ruido HTML*
 - **Longitud vs Rating vs Verified**: Correlaciones Pearson + serie temporal
 - **Clasificación sentimiento**: LogisticRegression (TF-IDF 10k features + text_len) → Accuracy/F1 en test 20%
 
@@ -179,10 +185,12 @@ spark-master/worker:
 
 ### 5.4 Clustering Productos (KMeans k=4)
 Features escaladas: `review_count, avg_rating, rating_stddev, avg_review_length, verified_count, avg_helpful_votes, price`
-- Cluster 0: Productos populares, rating alto, muchos verified
-- Cluster 1: Nicho, pocas reviews, rating variable
-- Cluster 2: Volumen medio, rating bajo, textos cortos
-- Cluster 3: Premium, price alto, reviews largas, alto verified
+- **Productos analizados**: 23,354 productos con ≥ 10 reseñas
+- **Silhouette Score**: **0.5054**
+- Cluster 0: Productos populares, rating alto (4.63), muchos verified (68.4%), price medio (~$30)
+- Cluster 1: Nicho, rating variable (3.75), stddev alta (1.57), price medio-alto (~$47)
+- Cluster 2: Volumen masivo (3,203 reviews/producto), rating alto (4.30), verified dominante
+- Cluster 3: Premium, price alto (~$164), reviews largas (728 chars), rating bajo (2.85)
 
 **Outputs**: `documentos_proyecto/results/*.png` (7 gráficos), `analytics_results.json`, `product_cluster_assignments.csv`
 
@@ -205,15 +213,15 @@ rs.initiate({
 ```
 
 **Salida real de inicialización**:
-```
+```json
 {
-  set: "rs0",
-  members: [
-    { _id: 0, name: "mongo1:27017", stateStr: "PRIMARY", health: 1 },
-    { _id: 1, name: "mongo2:27017", stateStr: "SECONDARY", health: 1 },
-    { _id: 2, name: "mongo3:27017", stateStr: "SECONDARY", health: 1 }
+  "set": "rs0",
+  "members": [
+    { "_id": 0, "name": "mongo1:27017", "stateStr": "PRIMARY", "health": 1 },
+    { "_id": 1, "name": "mongo2:27017", "stateStr": "SECONDARY", "health": 1 },
+    { "_id": 2, "name": "mongo3:27017", "stateStr": "SECONDARY", "health": 1 }
   ],
-  ok: 1
+  "ok": 1
 }
 ```
 
@@ -231,22 +239,22 @@ docker exec mongo2 mongosh --eval 'rs.status()' --quiet
 ```
 
 **Salida real tras failover (mongo2 → PRIMARY)**:
-```
+```json
 {
-  set: "rs0",
-  term: Long("4"),
-  electionCandidateMetrics: {
-    lastElectionReason: "stepUpRequestSkipDryRun",
-    lastElectionDate: ISODate("2026-12-08T09:28:37.464Z"),
-    priorPrimaryMemberId: 0,
-    numCatchUpOps: Long("0")
+  "set": "rs0",
+  "term": Long("4"),
+  "electionCandidateMetrics": {
+    "lastElectionReason": "stepUpRequestSkipDryRun",
+    "lastElectionDate": ISODate("2026-12-08T09:28:37.464Z"),
+    "priorPrimaryMemberId": 0,
+    "numCatchUpOps": Long("0")
   },
-  members: [
-    { _id: 0, name: "mongo1:27017", stateStr: "(not reachable/healthy)", health: 0 },
-    { _id: 1, name: "mongo2:27017", stateStr: "PRIMARY", health: 1 },
-    { _id: 2, name: "mongo3:27017", stateStr: "SECONDARY", health: 1 }
+  "members": [
+    { "_id": 0, "name": "mongo1:27017", "stateStr": "(not reachable/healthy)", "health": 0 },
+    { "_id": 1, "name": "mongo2:27017", "stateStr": "PRIMARY", "health": 1 },
+    { "_id": 2, "name": "mongo3:27017", "stateStr": "SECONDARY", "health": 1 }
   ],
-  ok: 1
+  "ok": 1
 }
 ```
 
@@ -274,6 +282,7 @@ mongo3:27017: SECONDARY
 ```
 
 ### 6.3 Resultados Documentados (Ejecución Real)
+
 | Métrica | Valor Observado |
 |---------|-----------------|
 | **Tiempo detección fallo** | ~2-3 segundos (heartbeat 2s default) |
@@ -286,6 +295,61 @@ mongo3:27017: SECONDARY
 
 ---
 
+## 7. Consultas NoSQL en MongoDB (Ejecución Real)
+
+### 7.1 Índices Creados tras ETL
+```javascript
+db.appliances_analytics.createIndex({ year: 1 })
+db.appliances_analytics.createIndex({ rating: 1 })
+db.appliances_analytics.createIndex({ verified_purchase: 1 })
+db.appliances_analytics.createIndex({ parent_asin: 1 })
+```
+
+### 7.2 Consulta 1: Conteo Total
+```javascript
+db.appliances_analytics.countDocuments({})
+// Resultado: 2,105,948 documentos
+```
+
+### 7.3 Consulta 2: Filtro Compuesto con Explain
+```javascript
+db.appliances_analytics.find(
+  { year: 2021, rating: 5, verified_purchase: true },
+  { parent_asin: 1, product_title: 1, rating: 1, helpful_vote: 1, _id: 0 }
+).limit(5).explain("executionStats")
+```
+- **Tiempo de ejecución con índice**: **9 ms**
+- **Documentos examinados**: 5 (solo los necesarios por LIMIT)
+- **Plan**: Índice compuesto utilizado eficientemente
+
+### 7.4 Consulta 3: Aggregation Pipeline (Rating Distribution Verified)
+```javascript
+db.appliances_analytics.aggregate([
+  { $match: { verified_purchase: true } },
+  { $group: {
+      _id: "$rating",
+      total_resenas: { $sum: 1 },
+      promedio_votos_utiles: { $avg: "$helpful_vote" },
+      longitud_promedio_texto: { $avg: { $strLenCP: "$text_clean" } }
+  }},
+  { $sort: { _id: -1 } }
+])
+```
+
+**Resultados reales (ordenados 5★ → 1★)**:
+
+| Rating | Total Reseñas | Promedio Votos Útiles | Longitud Promedio Texto |
+|--------|---------------|----------------------|------------------------|
+| 5.0    | 1,427,556     | 0.67                 | 131.9 chars            |
+| 4.0    | 195,698       | 1.06                 | 203.6 chars            |
+| 3.0    | 97,181        | 1.03                 | 233.3 chars            |
+| 2.0    | 73,181        | 0.99                 | 242.8 chars            |
+| 1.0    | 224,788       | 1.57                 | 208.0 chars            |
+
+**Insight**: Reviews de 1 estrella verificadas son las más largas y generan más votos útiles (usuarios detallan problemas).
+
+---
+
 ## 8. Resultados de Ejecución End-to-End (Validación Real)
 
 ### 8.1 Ingesta (Bronze Zone - MinIO)
@@ -293,7 +357,7 @@ mongo3:27017: SECONDARY
 |--------|--------|--------|
 | `bronze/reviews/Appliances.jsonl.gz` | ~258 MB | ✅ Subido y verificado (SHA-256: `2f1e8c7f...`) |
 | `bronze/meta/meta_Appliances.jsonl.gz` | ~63.3 MB | ✅ Subido y verificado (SHA-256: `5a94cffb...`) |
-| `bronze/enrichment/enriched_products.json` | ~18 MB | ✅ 94,327 productos enriquecidos |
+| `bronze/enrichment/enriched_products.json` | ~18 MB | ✅ 94,319 productos enriquecidos |
 
 ### 8.2 ETL (Silver + Gold + MongoDB)
 | Capa | Registros/Particiones | Estado |
@@ -307,6 +371,7 @@ mongo3:27017: SECONDARY
 | **MongoDB** (appliances_analytics) | 2,105,948 documentos | ✅ Índices creados |
 
 ### 8.3 Gobierno de Datos - Quality Checks (Ejecución Real)
+
 ```
 ============================================================
 DATA QUALITY REPORT SUMMARY
@@ -330,8 +395,8 @@ Skipped:      0
 | Validez | Price ≥ 0 | ✅ PASS | 0 inválidos |
 | Validez | Verified purchase boolean | ✅ PASS | 0 inválidos |
 | Validez | Text length ≤ 50000 | ✅ PASS | 0 long |
-| Unicidad | Business key (user, product, time) | ✅ PASS | 0 duplicados |
-| Unicidad | Distinct products | ✅ PASS | 94,319 |
+| Unicidad | Business key (user, product, time) | ✅ PASS | 0 duplicados (2,105,948 únicos) |
+| Unicidad | Distinct products | ✅ PASS | 94,319 productos únicos |
 | Consistencia | review_date year == year column | ✅ PASS | 0 inconsistencias |
 | Consistencia | Product title present | ⚠️ WARN | 15 missing (0.016%) |
 | Gold | product_analytics rows | ✅ PASS | 94,319 rows, 0 null keys |
@@ -340,42 +405,65 @@ Skipped:      0
 | Gold | rating_distribution rows | ✅ PASS | 5 rows, 0 null rating |
 | Gold | top_products rows | ✅ PASS | 100 rows, 0 null keys |
 
-**Reporte guardado en**: `gold/governance/data_quality_report.json`
+**Pre-cleaning Profile (Bronze → Silver)**:
+- `bronze_raw_records`: null (streaming, no contador previo)
+- `silver_cleaned_records`: **2,105,948**
+- `final_target`: 2,105,948
+- `matches_target`: true
 
-### 8.4 Analítica de Negocio - Outputs Generados (`documentos_proyecto/results/`)
+**Reporte guardado en**: `documentos_proyecto/results/data_quality_report.json`
+
+### 8.4 Analítica de Negocio - Métricas Clave Reales
+
+#### Distribución Verified Purchase
+- **Verified (95.84%)**: 2,018,404 reviews → **4.25 estrellas** promedio, 156 chars texto
+- **No Verified (4.16%)**: 87,544 reviews → **3.53 estrellas** promedio, 465 chars texto
+- **Gap de rating**: +0.72 estrellas en compras verificadas
+
+#### NLP - Top 15 Términos en Reviews Negativas (rating ≤ 2, sin ruido HTML)
+1. `one` (71,119) | 2. `water` (65,687) | 3. `filter` (53,866) | 4. `get` (44,005)
+5. `""` (43,569 - vacíos) | 6. `ice` (41,241) | 7. `fit` (40,198) | 8. `like` (38,933)
+9. `product` (38,887) | 10. `work` (33,140) | 11. `buy` (32,229) | 12. `even` (31,348)
+13. `coffee` (30,849) | 14. `bought` (30,835) | 15. `it.` (30,055)
+
+#### Modelo de Clasificación Sentimiento
+- **Accuracy**: **91.85%** (0.91895)
+- **F1-Score**: **0.9146** (0.91464)
+- **Train**: 1,602,263 | **Test**: 400,722 (20%)
+
+#### Clustering K-Means (k=4)
+- **Productos**: 23,354 (con ≥ 10 reseñas)
+- **Silhouette Score**: **0.5054**
+- Features: 7 variables escaladas (review_count, avg_rating, rating_stddev, avg_review_length, verified_count, avg_helpful_votes, price)
+
+### 8.5 Outputs Generados (`documentos_proyecto/results/`)
 | Archivo | Descripción | Tamaño |
 |---------|-------------|--------|
 | `yearly_trends.png` | Reviews/año + rating medio (barras + línea) | 72.6 KB |
 | `rating_distribution.png` | Histograma 1-5 estrellas con conteos | 40.8 KB |
 | `top_bottom_products.png` | Top/Bottom 10 productos (min 20 reviews) | 161.3 KB |
-| `analytics_results.json` | Métricas consolidadas descriptiva + NLP + anomalías | - |
-
-*Nota: NLP, anomalías y clustering requirieron más memoria; descriptiva completada exitosamente.*
-
-### 8.5 Tolerancia a Fallos - Validación Real
-| Paso | Comando | Resultado |
-|------|---------|-----------|
-| Estado inicial | `rs.status()` | mongo1 PRIMARY, mongo2/3 SECONDARY |
-| Fallo primario | `docker stop mongo1` | Container detenido |
-| Failover automático | (espera ~12s) | mongo2 → PRIMARY (term 4) |
-| Verificación datos | `db.appliances_analytics.countDocuments()` | **2,105,948** (intacto) |
-| Recuperación | `docker start mongo1` | mongo1 → SECONDARY → PRIMARY (term 5) |
-| Estado final | `rs.status()` | 3 nodos healthy, mongo1 PRIMARY |
+| `negative_keywords.png` | Top 30 términos reviews negativas | ~50 KB |
+| `sentiment_model_metrics.png` | Accuracy/F1 + matriz confusión | ~40 KB |
+| `anomalies.png` | Productos polarizados, usuarios intensivos | ~60 KB |
+| `clusters.png` | Visualización 4 clústeres (PCA 2D) | ~55 KB |
+| `analytics_results.json` | Métricas consolidadas descriptiva + NLP + anomalías + clustering | - |
+| `product_cluster_assignments.csv` | Asignación cluster por producto | - |
+| `data_quality_report.json` | Reporte completo 18 validaciones | - |
 
 ---
 
----
+## 9. Conclusiones y Trabajo Futuro
 
-## 7. Conclusiones y Trabajo Futuro
-
-### 7.1 Logros
+### 9.1 Logros
 ✅ Pipeline end-to-end funcional: Ingesta → Bronze → Silver → Gold + MongoDB  
-✅ Gobierno datos: diccionario, quality checks automatizados, linaje, anonimización  
-✅ Analítica completa: descriptiva, NLP, anomalías, clustering (7 visualizaciones)  
-✅ Tolerancia a fallos verificada: MongoDB Replica Set failover automático  
+✅ Gobierno datos: diccionario, quality checks automatizados (18 checks, 16 PASS), linaje, anonimización SHA-256  
+✅ Analítica completa: descriptiva (23 años), NLP (keywords limpias), clasificación sentimiento (91.85% acc), anomalías, clustering K-Means (Silhouette 0.5054)  
+✅ Tolerancia a fallos verificada: MongoDB Replica Set failover automático < 12s, RPO = 0  
+✅ Consultas NoSQL validadas: 3 queries con índices, aggregation pipeline ordenado 5★→1★  
 ✅ Despliegue reproducible: `docker compose up -d && ./init-cluster.sh`
 
-### 7.2 Próximos Pasos
+### 9.2 Próximos Pasos
+
 | Área | Acción |
 |------|--------|
 | **Orquestación** | Migrar a Airflow/Prefect para scheduling, retries, alerting |
@@ -399,7 +487,6 @@ docker exec spark-master pip install -r /app/src/ingest/requirements.txt
 docker exec spark-master python /app/src/ingest/ingest.py
 
 # 3. ETL (Bronze → Silver/Gold/MongoDB)
-docker exec spark-master pip install -r /app/src/etl/requirements.txt  # (usa mismo base)
 docker exec spark-master python /app/src/etl/etl.py
 
 # 4. Gobierno (quality checks)
@@ -409,6 +496,11 @@ docker exec spark-master python /app/governance/data_quality_checks.py
 docker exec spark-master pip install -r /app/src/analytics/requirements.txt
 docker exec spark-master python /app/src/analytics/business_insights.py
 
-# 6. Verificar fallo MongoDB (opcional)
+# 6. Consultas NoSQL (desde mongo2)
+docker exec mongo2 mongosh --eval 'db.appliances_analytics.countDocuments()' bigdata_amazon
+docker exec mongo2 mongosh --eval 'db.appliances_analytics.find({year:2021, rating:5, verified_purchase:true}).limit(5).explain("executionStats")' bigdata_amazon
+docker exec mongo2 mongosh --eval 'db.appliances_analytics.aggregate([{$match:{verified_purchase:true}},{$group:{_id:"$rating",total:{$sum:1},avg_votes:{$avg:"$helpful_vote"},avg_len:{$avg:{$strLenCP:"$text_clean"}}}},{$sort:{_id:-1}}])' bigdata_amazon
+
+# 7. Verificar fallo MongoDB (opcional)
 docker stop mongo1 && docker exec mongo2 mongosh --eval 'rs.status()' && docker start mongo1
 ```
