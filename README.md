@@ -48,13 +48,13 @@
                     └──────────────┘    └──────────────┘    └──────────────┘    └──────────────┘
 ```
 
-| Capa / Servicio               | Tecnología Implementada         | Responsabilidad en el Ecosistema                                                                                                                                                      |
-| :---------------------------- | :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Almacenamiento Lakehouse**  | MinIO (S3-Compatible)           | Separa las zonas `bronze` (datos crudos inmutables), `silver` (datos limpios particionados por `year` y `rating`) y `gold` (agregados analíticos) mediante volúmenes persistentes.    |
-| **Procesamiento Distribuido** | Apache Spark 3.5 (PySpark)      | Ejecuta depuración, _left join_ distribuido, anonimización SHA-256 de `user_id`, auditoría de calidad y modelos de analítica/MLlib.                                                   |
-| **Base de Datos NoSQL**       | MongoDB 7.0 Replica Set (`rs0`) | Almacena **2,105,948 documentos BSON** enriquecidos (`bigdata_amazon.appliances_analytics`) garantizando consistencia fuerte (**CP**) y recuperación automática (_failover_).         |
-| **Gobierno y Calidad**        | Python + PySpark                | Evalúa 18 reglas automatizadas (completitud, validez, unicidad y consistencia) y documenta el diccionario de datos y linaje columna a columna.                                        |
-| **Orquestación**              | Docker Compose + Bash           | Despliega los servicios en una red puente aislada (`bigdata-net`) e inicializa el clúster mediante `init-cluster.sh`.                                                                 |
+| Capa / Servicio               | Tecnología Implementada         | Responsabilidad en el Ecosistema                                                                                                                                                                     |
+| :---------------------------- | :------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Almacenamiento Lakehouse**  | MinIO (S3-Compatible)           | Separa las zonas `bronze` (datos crudos inmutables), `silver` (datos limpios particionados por `year` y `rating`) y `gold` (agregados analíticos) mediante volúmenes persistentes.                   |
+| **Procesamiento Distribuido** | Apache Spark 3.5 (PySpark)      | Ejecuta depuración, _left join_ distribuido, anonimización SHA-256 de `user_id`, auditoría de calidad y modelos de analítica/MLlib.                                                                  |
+| **Base de Datos NoSQL**       | MongoDB 7.0 Replica Set (`rs0`) | Almacena **2,105,948 documentos BSON** enriquecidos (`bigdata_amazon.appliances_analytics`) garantizando consistencia fuerte (**CP**) y recuperación automática (_failover_).                        |
+| **Gobierno y Calidad**        | Python + PySpark                | Evalúa 18 reglas automatizadas (completitud, validez, unicidad y consistencia) y documenta el diccionario de datos y linaje columna a columna.                                                       |
+| **Orquestación**              | Docker Compose + Bash           | Despliega los servicios en una red puente aislada (`bigdata-net`) e inicializa el clúster mediante `init-cluster.sh`.                                                                                |
 | **Consultas MongoDB**         | Python + PyMongo                | Recrea índices post-ETL, ejecuta 3 queries de verificación (count, find con explain/IXSCAN, aggregation pipeline) y persiste resultados en `documentos_proyecto/results/mongo_queries_results.json`. |
 
 ---
